@@ -41,7 +41,6 @@ final class Snapshot {
         }
     }
 
-    final String chip;
     final int gpuCores;
     final double memoryTotal;
     /** Clusters of each die, fastest cores first. */
@@ -70,7 +69,6 @@ final class Snapshot {
 
     Snapshot(JSONObject json) throws JSONException {
         JSONObject machine = json.getJSONObject("machine");
-        chip = machine.getString("chip");
         gpuCores = machine.getInt("gpuCores");
         memoryTotal = machine.getDouble("memoryTotal");
         JSONArray clusters = machine.getJSONArray("clusters");

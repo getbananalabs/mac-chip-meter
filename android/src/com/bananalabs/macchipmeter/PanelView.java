@@ -1,21 +1,19 @@
 package com.bananalabs.macchipmeter;
 
 import android.content.Context;
-import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
-import android.graphics.RadialGradient;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffXfermode;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.Typeface;
-import android.text.format.DateFormat;
 import android.view.View;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Calendar;
 import java.util.List;
 import java.util.Locale;
 
@@ -29,11 +27,14 @@ final class PanelView extends View {
     private static final float MARGIN = 14;
     private static final float GAP = 12;
     private static final float PADDING = 16;
-    private static final float CARDS_TOP = 52;
-    private static final float CARDS_BOTTOM = 466;
+    private static final float STATS_HEIGHT = 34;
+    private static final float STATS_MIN_GAP = 18;
+    private static final float CARDS_BOTTOM = HEIGHT - MARGIN;
     private static final float SIDE_WIDTH = 254;
+    private static final float CARD_RADIUS = 24;
+    private static final float DIE_RADIUS = 14;
+    private static final float BAR_HEIGHT = 6;
     private static final float METRIC_HEIGHT = 72;
-    private static final float FOOTER_HEIGHT = 66;
     private static final float DISK_ROW_HEIGHT = 44;
     /** Room for the heading and one app. */
     private static final float MIN_APPS_HEIGHT = 78;
@@ -42,10 +43,9 @@ final class PanelView extends View {
     private static final int LOAD_LOW = 0xFF8A5420;
     private static final int LOAD_HIGH = 0xFFFFF8EA;
     private static final int READ = 0xFF8CCBFF;
-    private static final int CELL_EMPTY = 0xFF2A2628;
+    private static final int CELL_EMPTY = 0x18FFFFFF;
     private static final int TEXT = 0xFFFFFFFF;
-    private static final int TEXT_DIM = 0xFFC6C2CC;
-    private static final int LINE = 0x1FFFFFFF;
+    private static final int TEXT_DIM = 0xFFD3D0D9;
     private static final int OFFLINE_ALPHA = 90;
 
     private static final int MISSES_UNTIL_OFFLINE = 4;
@@ -59,6 +59,9 @@ final class PanelView extends View {
     private static final double DISK_SPEED_DECADES = 3.5;
     /** Speed in MB/s that a curve can always show, so an idle disk does not look busy. */
     private static final double CURVE_MIN_PEAK = 100;
+    /** Strength of the gold light behind the glass, from an idle Mac to a fully loaded one. */
+    private static final double LIGHT_IDLE = 0.08;
+    private static final double LIGHT_BUSY = 0.98;
     private static final int CHART_SECONDS = 60;
     private static final int TRAIL_SECONDS = 30;
     private static final float CORE_DOT_PITCH = 5.5f;
@@ -83,13 +86,15 @@ final class PanelView extends View {
         }
     }
 
-    private final Font light;
+    private final Font thin;
     private final Font regular;
     private final Font medium;
     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint shape = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF rect = new RectF();
     private final Path curve = new Path();
+    private final Paint bar = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint light = new Paint();
     private final DotBatch dots = new DotBatch();
 
     private Snapshot data;
@@ -101,19 +106,23 @@ final class PanelView extends View {
     private int misses;
     private int readings;
     private float width;
+    private float cardsTop;
     /** Side cards from top to bottom. A card that is not shown has no height. */
     private float metricsBottom;
     private float disksTop;
     private float disksBottom;
     private float appsTop;
-    private Bitmap background;
-    private String backgroundKey = "";
+    private GlassRenderer.Layers glass;
+    private String glassKey = "";
 
     PanelView(Context context) {
         super(context);
-        light = new Font(context, 300);
+        thin = new Font(context, 300);
         regular = new Font(context, 400);
         medium = new Font(context, 500);
+        bar.setShader(new LinearGradient(0, 0, 0, BAR_HEIGHT,
+                new int[] {0xFFFFE7B4, GOLD, 0xFFD9953A}, new float[] {0, 0.45f, 1}, Shader.TileMode.CLAMP));
+        light.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.ADD));
     }
 
     /** Shows a new reading, or counts a miss when it is null. */
@@ -141,27 +150,32 @@ final class PanelView extends View {
         if (width < MIN_WIDTH) return;
         if (data == null) {
             canvas.scale(scale, scale);
-            drawHeader(canvas, online);
+            drawMessage(canvas, string(online ? R.string.connecting : R.string.offline));
             return;
         }
         float sideLeft = width - MARGIN - SIDE_WIDTH;
         int metrics = data.showGpu() ? 3 : 2;
+        List<String[]> stats = stats();
+        cardsTop = stats.isEmpty() ? MARGIN : MARGIN + STATS_HEIGHT;
         layoutSideCards(metrics);
-        prepareBackground(sideLeft);
-        canvas.drawBitmap(background, 0, 0, null);
+        prepareGlass(sideLeft, scale);
+        drawGlass(canvas, online);
         canvas.scale(scale, scale);
-        drawHeader(canvas, online);
-        if (!online) canvas.saveLayerAlpha(0, CARDS_TOP, width, CARDS_BOTTOM, OFFLINE_ALPHA);
+        if (!online) canvas.saveLayerAlpha(0, 0, width, CARDS_BOTTOM, OFFLINE_ALPHA);
+        drawStats(canvas, stats);
         drawChipCard(canvas, MARGIN + PADDING, sideLeft - GAP - PADDING);
         drawMetrics(canvas, sideLeft + PADDING, metricsBottom, metrics);
         if (disksTop < disksBottom) drawDisks(canvas, sideLeft + PADDING, data.showDisksAs("activity"));
         if (appsTop < CARDS_BOTTOM) drawApps(canvas, sideLeft + PADDING, appsTop);
-        if (!online) canvas.restore();
+        if (!online) {
+            canvas.restore();
+            drawMessage(canvas, string(R.string.offline));
+        }
     }
 
     private void layoutSideCards(int metrics) {
         boolean disks = data.showDisksAs("list") || data.showDisksAs("activity");
-        metricsBottom = disks || data.showApps ? CARDS_TOP + metrics * METRIC_HEIGHT + 18 : CARDS_BOTTOM;
+        metricsBottom = disks || data.showApps ? cardsTop + metrics * METRIC_HEIGHT + 18 : CARDS_BOTTOM;
         disksTop = metricsBottom + GAP;
         disksBottom = disksTop;
         appsTop = data.showApps ? disksTop : CARDS_BOTTOM;
@@ -192,54 +206,63 @@ final class PanelView extends View {
         if (--framesLeft > 0) postInvalidateDelayed(FRAME_MS);
     }
 
-    // --- Background -------------------------------------------------------------------------
+    // --- Glass ------------------------------------------------------------------------------
 
-    /** The glass cards are rendered once per layout, so they cost nothing while the panel runs. */
-    private void prepareBackground(float sideLeft) {
-        String key = getWidth() + "x" + getHeight() + ":" + metricsBottom + ":" + disksBottom + ":" + appsTop;
-        if (key.equals(backgroundKey)) return;
-        backgroundKey = key;
-        background = Bitmap.createBitmap(getWidth(), getHeight(), Bitmap.Config.RGB_565);
-        Canvas canvas = new Canvas(background);
-        canvas.scale(getHeight() / HEIGHT, getHeight() / HEIGHT);
-        drawGlass(canvas, MARGIN, CARDS_TOP, sideLeft - GAP, CARDS_BOTTOM);
-        drawGlass(canvas, sideLeft, CARDS_TOP, width - MARGIN, metricsBottom);
-        if (disksTop < disksBottom) drawGlass(canvas, sideLeft, disksTop, width - MARGIN, disksBottom);
-        if (appsTop < CARDS_BOTTOM) drawGlass(canvas, sideLeft, appsTop, width - MARGIN, CARDS_BOTTOM);
+    /** The glass is rendered once per layout on its own thread, so it costs nothing while the panel runs. */
+    private void prepareGlass(float sideLeft, float scale) {
+        String key = getWidth() + "x" + getHeight() + ":" + cardsTop + ":" + metricsBottom + ":" + disksBottom + ":" + appsTop;
+        if (key.equals(glassKey)) return;
+        glassKey = key;
+        List<RectF> cards = new ArrayList<>();
+        cards.add(new RectF(MARGIN, cardsTop, sideLeft - GAP, CARDS_BOTTOM));
+        cards.add(new RectF(sideLeft, cardsTop, width - MARGIN, metricsBottom));
+        if (disksTop < disksBottom) cards.add(new RectF(sideLeft, disksTop, width - MARGIN, disksBottom));
+        if (appsTop < CARDS_BOTTOM) cards.add(new RectF(sideLeft, appsTop, width - MARGIN, CARDS_BOTTOM));
+        int pixelWidth = getWidth();
+        int pixelHeight = getHeight();
+        new Thread(() -> {
+            GlassRenderer.Layers layers = GlassRenderer.render(pixelWidth, pixelHeight, scale, cards, CARD_RADIUS);
+            post(() -> {
+                // The layout can change again while the glass is being rendered.
+                if (!key.equals(glassKey)) return;
+                glass = layers;
+                invalidate();
+            });
+        }, "glass").start();
     }
 
-    private static void drawGlass(Canvas canvas, float left, float top, float right, float bottom) {
-        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
-        RectF bounds = new RectF(left, top, right, bottom);
-        float slant = (right - left) * 0.4f;
-        paint.setShader(new LinearGradient(left, top, left + slant, bottom, 0xFF24222B, 0xFF121116, Shader.TileMode.CLAMP));
-        canvas.drawRoundRect(bounds, 22, 22, paint);
-        bounds.inset(0.6f, 0.6f);
-        paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(1.2f);
-        paint.setShader(new LinearGradient(left, top, left + slant, bottom, 0x70FFFFFF, 0x14FFFFFF, Shader.TileMode.CLAMP));
-        canvas.drawRoundRect(bounds, 22, 22, paint);
+    /** The gold light behind the glass gets stronger with the load of the busier processor. */
+    private void drawGlass(Canvas canvas, boolean online) {
+        if (glass == null) return;
+        canvas.drawBitmap(glass.glass, 0, 0, null);
+        if (!online) return;
+        double load = data.showGpu() && !Double.isNaN(data.gpu) ? Math.max(shownCpu, shownGpu) : shownCpu;
+        double strength = LIGHT_IDLE + (LIGHT_BUSY - LIGHT_IDLE) * Math.pow(Math.max(0, Math.min(1, load / 100)), 0.7);
+        light.setAlpha((int) Math.round(255 * strength));
+        canvas.drawBitmap(glass.light, 0, 0, light);
     }
 
     // --- Header and side cards --------------------------------------------------------------
 
-    private void drawHeader(Canvas canvas, boolean online) {
-        drawText(canvas, data == null ? "Mac" : data.chip, MARGIN + 6, 35, 20, TEXT, medium);
-        String status;
-        if (!online) {
-            status = string(R.string.offline);
-        } else if (data == null) {
-            status = string(R.string.connecting);
-        } else {
-            Calendar now = Calendar.getInstance();
-            status = DateFormat.getTimeFormat(getContext()).format(now.getTime());
-        }
-        drawTextRight(canvas, status, width - MARGIN - 6, 35, 20, online ? TEXT_DIM : GOLD, regular);
+    /** The state of the connection in the middle of the screen. */
+    private void drawMessage(Canvas canvas, String message) {
+        float half = layoutText(null, message, 0, 0, 24, TEXT, medium) / 2;
+        float centerX = width / 2;
+        float centerY = HEIGHT / 2;
+        rect.set(centerX - half - 30, centerY - 32, centerX + half + 30, centerY + 32);
+        shape.setStyle(Paint.Style.FILL);
+        shape.setColor(0xF524222D);
+        canvas.drawRoundRect(rect, 32, 32, shape);
+        shape.setStyle(Paint.Style.STROKE);
+        shape.setStrokeWidth(1);
+        shape.setColor(0x4DFFFFFF);
+        canvas.drawRoundRect(rect, 32, 32, shape);
+        drawText(canvas, message, centerX - half, centerY + 8, 24, TEXT, medium);
     }
 
     private void drawMetrics(Canvas canvas, float left, float bottom, int count) {
-        float step = (bottom - CARDS_TOP - 18) / count;
-        float top = CARDS_TOP + (step - METRIC_HEIGHT) / 2;
+        float step = (bottom - cardsTop - 18) / count;
+        float top = cardsTop + (step - METRIC_HEIGHT) / 2;
         drawMetric(canvas, left, top, "CPU", number(shownCpu, 0), "%", shownCpu / 100);
         if (data.showGpu()) {
             top += step;
@@ -253,16 +276,27 @@ final class PanelView extends View {
         float right = left + SIDE_WIDTH - 2 * PADDING;
         drawText(canvas, name, left, top + 50, 20, TEXT, medium);
         float unitWidth = drawTextRight(canvas, unit, right, top + 54, 19, TEXT_DIM, regular);
-        drawTextRight(canvas, value, right - unitWidth - 3, top + 54, 46, TEXT, light);
-        drawBar(canvas, left, top + 66, right - left, 1, LINE);
-        if (fraction > 0) drawBar(canvas, left, top + 66, right - left, (float) Math.min(1, fraction), GOLD);
+        drawTextRight(canvas, value, right - unitWidth - 3, top + 54, 46, TEXT, thin);
+        drawBar(canvas, left, top + 65, right - left, fraction);
     }
 
-    private void drawBar(Canvas canvas, float left, float top, float length, float fraction, int color) {
+    /** A groove with a glossy gold bar in it. */
+    private void drawBar(Canvas canvas, float left, float top, float length, double fraction) {
+        rect.set(left, top, left + length, top + BAR_HEIGHT);
         shape.setStyle(Paint.Style.FILL);
-        shape.setColor(color);
-        rect.set(left, top, left + length * fraction, top + 4);
-        canvas.drawRoundRect(rect, 2, 2, shape);
+        shape.setColor(0x6B000000);
+        canvas.drawRoundRect(rect, BAR_HEIGHT / 2, BAR_HEIGHT / 2, shape);
+        rect.inset(0.4f, 0.4f);
+        shape.setStyle(Paint.Style.STROKE);
+        shape.setStrokeWidth(0.8f);
+        shape.setColor(0x29FFFFFF);
+        canvas.drawRoundRect(rect, BAR_HEIGHT / 2, BAR_HEIGHT / 2, shape);
+        if (!(fraction > 0)) return;
+        canvas.save();
+        canvas.translate(left, top);
+        rect.set(0, 0, Math.max(BAR_HEIGHT, length * (float) Math.min(1, fraction)), BAR_HEIGHT);
+        canvas.drawRoundRect(rect, BAR_HEIGHT / 2, BAR_HEIGHT / 2, bar);
+        canvas.restore();
     }
 
     /** One row per disk: name, free space and how full it is, with a meter of its activity where there is room. */
@@ -275,8 +309,7 @@ final class PanelView extends View {
             boolean full = disk.usedFraction() > DISK_NEARLY_FULL;
             float freeWidth = drawTextRight(canvas, freeSpace(disk), right, top + 23, 16, full ? GOLD : TEXT_DIM, regular);
             drawText(canvas, ellipsize(disk.name, right - left - freeWidth - 10, 17), left, top + 23, 17, TEXT, regular);
-            drawBar(canvas, left, top + 33, right - left, 1, LINE);
-            drawBar(canvas, left, top + 33, right - left, (float) disk.usedFraction(), full ? LOAD_HIGH : GOLD);
+            drawBar(canvas, left, top + 32, right - left, disk.usedFraction());
             if (activity) drawActivity(canvas, disk, left, top, right, top + step - 8);
             top += step;
         }
@@ -390,8 +423,7 @@ final class PanelView extends View {
 
     private void drawChipCard(Canvas canvas, float left, float right) {
         float bottom = CARDS_BOTTOM - PADDING;
-        if (drawFooter(canvas, left, right)) bottom -= FOOTER_HEIGHT;
-        float top = CARDS_TOP + PADDING;
+        float top = cardsTop + PADDING;
         boolean large = data.gpuSize.equals("large");
         boolean dotted = data.showDisksAs("dots");
         if (dotted) {
@@ -460,15 +492,7 @@ final class PanelView extends View {
     }
 
     private void drawDie(Canvas canvas, List<Snapshot.Cluster> clusters, float left, float top, float right, float bottom) {
-        rect.set(left, top, right, bottom);
-        shape.setStyle(Paint.Style.FILL);
-        shape.setColor(0xFF0B0A0F);
-        canvas.drawRoundRect(rect, 14, 14, shape);
-        drawGlow(canvas, clusters);
-        shape.setStyle(Paint.Style.STROKE);
-        shape.setStrokeWidth(1);
-        shape.setColor(0x2EFFFFFF);
-        canvas.drawRoundRect(rect, 14, 14, shape);
+        drawWell(canvas, left, top, right, bottom);
 
         float label = 24;
         float rowGap = 7;
@@ -500,19 +524,17 @@ final class PanelView extends View {
         return index == 0 || clusters.get(index).level != clusters.get(index - 1).level;
     }
 
-    /** Warms up the die in the current rect with the average load of its cores. */
-    private void drawGlow(Canvas canvas, List<Snapshot.Cluster> clusters) {
-        double sum = 0;
-        int count = 0;
-        for (Snapshot.Cluster cluster : clusters) {
-            for (int core : cluster.cores) sum += coreTrails[core][TRAIL_SECONDS - 1];
-            count += cluster.cores.length;
-        }
-        int strength = (int) Math.min(120, 1.2 * sum / Math.max(1, count));
-        if (strength < 2) return;
-        shape.setShader(new RadialGradient(rect.centerX(), rect.top, rect.width() * 0.75f,
-                Color.argb(strength, 255, 170, 70), Color.TRANSPARENT, Shader.TileMode.CLAMP));
-        canvas.drawRoundRect(rect, 14, 14, shape);
+    /** A hollow in the glass, lit along its lower edge. */
+    private void drawWell(Canvas canvas, float left, float top, float right, float bottom) {
+        rect.set(left, top, right, bottom);
+        shape.setStyle(Paint.Style.FILL);
+        shape.setColor(0x99030305);
+        canvas.drawRoundRect(rect, DIE_RADIUS, DIE_RADIUS, shape);
+        rect.inset(0.5f, 0.5f);
+        shape.setStyle(Paint.Style.STROKE);
+        shape.setStrokeWidth(1);
+        shape.setShader(new LinearGradient(left, top, right, bottom, 0x12FFFFFF, 0x59FFFFFF, Shader.TileMode.CLAMP));
+        canvas.drawRoundRect(rect, DIE_RADIUS, DIE_RADIUS, shape);
         shape.setShader(null);
     }
 
@@ -594,7 +616,8 @@ final class PanelView extends View {
     }
 
     /** Returns false when every value is switched off or unavailable. */
-    private boolean drawFooter(Canvas canvas, float left, float right) {
+    /** Pairs of a value and its label. */
+    private List<String[]> stats() {
         List<String[]> stats = new ArrayList<>();
         if (data.showTemperature && !Double.isNaN(data.temperature)) {
             stats.add(new String[] {number(data.temperature, 0) + "°C", string(R.string.temperature)});
@@ -609,24 +632,37 @@ final class PanelView extends View {
         if (data.showGpu() && data.gpu >= GPU_BUSY_PERCENT && !Double.isNaN(data.gpuWatts)) {
             stats.add(new String[] {number(data.gpuWatts, 0) + " W", string(R.string.gpu_power)});
         }
-        if (stats.isEmpty()) return false;
-        boolean crowded = stats.size() > 3;
-        float valueSize = crowded ? 23 : 26;
-        float labelSize = crowded ? 13 : 15;
-        float free = right - left;
+        return stats;
+    }
+
+    /** One line above the cards, spread over the whole width and as large as it fits. */
+    private void drawStats(Canvas canvas, List<String[]> stats) {
+        if (stats.isEmpty()) return;
+        float left = MARGIN + 6;
+        float available = width - 2 * left;
         float[] widths = new float[stats.size()];
+        float size = 25;
+        float free;
+        do {
+            size--;
+            free = available;
+            for (int i = 0; i < widths.length; i++) {
+                widths[i] = drawStat(null, stats.get(i), 0, size);
+                free -= widths[i];
+            }
+        } while (free < STATS_MIN_GAP * (widths.length - 1) && size > 14);
+        float gap = free / Math.max(1, widths.length - 1);
         for (int i = 0; i < widths.length; i++) {
-            widths[i] = Math.max(layoutText(null, stats.get(i)[0], 0, 0, valueSize, TEXT, regular),
-                    layoutText(null, stats.get(i)[1], 0, 0, labelSize, TEXT_DIM, regular));
-            free -= widths[i];
+            drawStat(canvas, stats.get(i), left, size);
+            left += widths[i] + gap;
         }
-        float x = left;
-        for (int i = 0; i < widths.length; i++) {
-            drawText(canvas, stats.get(i)[0], x, CARDS_BOTTOM - 40, valueSize, TEXT, regular);
-            drawText(canvas, stats.get(i)[1], x, CARDS_BOTTOM - 18, labelSize, TEXT_DIM, regular);
-            x += widths[i] + free / Math.max(2, widths.length - 1);
-        }
-        return true;
+    }
+
+    /** Returns the width; a null canvas only measures. */
+    private float drawStat(Canvas canvas, String[] stat, float x, float size) {
+        float baseline = (MARGIN + STATS_HEIGHT) / 2 + size * 0.36f;
+        float value = layoutText(canvas, stat[0], x, baseline, size, TEXT, regular) + size * 0.3f;
+        return value + layoutText(canvas, stat[1], x + value, baseline, size * 0.72f, TEXT_DIM, regular);
     }
 
     private static int pressureLabel(String pressure) {
