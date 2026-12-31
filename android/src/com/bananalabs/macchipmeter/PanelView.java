@@ -695,8 +695,8 @@ final class PanelView extends View {
             Stat stat = stats.get(i);
             String value = stat.value;
             if (stat.widest == null) value = ellipsize(value, right - x - statWidth(stat, ""), STATS_SIZE);
-            boolean last = i > 0 && i == stats.size() - 1;
-            float start = last ? right - statWidth(stat, value) : x;
+            boolean last = i == stats.size() - 1;
+            float start = last && i > 0 ? right - statWidth(stat, value) : x;
             float baseline = MARGIN + STATS_HEIGHT / 2 + STATS_SIZE * 0.36f;
             start += drawText(canvas, value, start, baseline, STATS_SIZE, stat.color, regular) + STATS_LABEL_GAP;
             drawText(canvas, stat.label, start, baseline, STATS_LABEL_SIZE, TEXT_DIM, regular);
