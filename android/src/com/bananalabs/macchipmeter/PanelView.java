@@ -1,4 +1,4 @@
-package com.bananalabs.macpanel;
+package com.bananalabs.macchipmeter;
 
 import android.content.Context;
 import android.graphics.Bitmap;

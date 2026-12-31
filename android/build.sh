@@ -41,5 +41,5 @@ javac -Xlint:-options -source 8 -target 8 -bootclasspath "$PLATFORM" -classpath 
 find out/classes -name '*.class' -exec "$TOOLS/d8" --release --min-api 26 --lib "$PLATFORM" --output out {} +
 (cd out && zip -q unsigned.apk classes.dex)
 "$TOOLS/zipalign" -f 4 out/unsigned.apk out/aligned.apk
-"$TOOLS/apksigner" sign --ks "$KEYSTORE" --ks-pass "pass:${KEYSTORE_PASSWORD:-android}" --out out/mac-panel.apk out/aligned.apk
-echo "Built $(pwd)/out/mac-panel.apk"
+"$TOOLS/apksigner" sign --ks "$KEYSTORE" --ks-pass "pass:${KEYSTORE_PASSWORD:-android}" --out out/mac-chip-meter.apk out/aligned.apk
+echo "Built $(pwd)/out/mac-chip-meter.apk"

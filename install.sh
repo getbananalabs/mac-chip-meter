@@ -4,17 +4,17 @@
 set -eu
 cd "$(dirname "$0")"
 ROOT=$(pwd)
-LABEL=com.bananalabs.macpanel
-APP=com.bananalabs.macpanel
+LABEL=com.bananalabs.macchipmeter
+APP=com.bananalabs.macchipmeter
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
-LOG="$HOME/Library/Logs/mac-panel.log"
+LOG="$HOME/Library/Logs/mac-chip-meter.log"
 
 fail() {
     echo "$1" >&2
     exit 1
 }
 
-[ "$(uname)" = Darwin ] || fail "Mac Panel only runs on macOS."
+[ "$(uname)" = Darwin ] || fail "Mac Chip Meter only runs on macOS."
 NODE=$(command -v node) || fail "Node.js not found. Install it, for example: brew install node"
 ADB=$(command -v adb) || fail "adb not found. Install it, for example: brew install android-platform-tools"
 xcrun --find clang >/dev/null 2>&1 || fail "Compiler not found. Run: xcode-select --install"
@@ -29,7 +29,7 @@ echo "Building the phone app"
 sh android/build.sh
 
 echo "Installing on the phone"
-"$ADB" install -r android/out/mac-panel.apk
+"$ADB" install -r android/out/mac-chip-meter.apk
 if [ "${1:-}" = --home ]; then
     "$ADB" shell cmd package set-home-activity "$APP/.MainActivity"
 fi

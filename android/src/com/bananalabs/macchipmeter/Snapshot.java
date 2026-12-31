@@ -1,4 +1,4 @@
-package com.bananalabs.macpanel;
+package com.bananalabs.macchipmeter;
 
 import java.util.ArrayList;
 import java.util.List;

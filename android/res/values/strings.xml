@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Mac Panel</string>
+    <string name="app_name">Mac Chip Meter</string>
     <string name="connecting">Connecting</string>
     <string name="offline">Mac not responding</string>
     <string name="cpu_history">CPU, last minute</string>

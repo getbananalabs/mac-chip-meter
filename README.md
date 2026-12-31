@@ -1,6 +1,6 @@
-![Mac Panel on an old Android phone](docs/hero.png)
+![Mac Chip Meter on an old Android phone](docs/hero.png)
 
-# Mac Panel
+# Mac Chip Meter
 
 Give an old Android phone a second life as a live view into your Mac. Every CPU core gets its own small level meter on a map of the chip, next to memory, GPU load, the busiest apps, temperature and fan speed.
 

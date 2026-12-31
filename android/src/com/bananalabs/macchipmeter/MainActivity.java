@@ -1,4 +1,4 @@
-package com.bananalabs.macpanel;
+package com.bananalabs.macchipmeter;
 
 import android.app.Activity;
 import android.os.Bundle;
