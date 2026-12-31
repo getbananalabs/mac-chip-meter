@@ -24,17 +24,24 @@ import java.util.Locale;
 final class PanelView extends View {
     private static final float HEIGHT = 480;
     private static final float MIN_WIDTH = 600;
-    private static final float MARGIN = 14;
-    private static final float GAP = 12;
+    private static final float MARGIN = 10;
+    private static final float GAP = 10;
     private static final float PADDING = 16;
-    private static final float STATS_HEIGHT = 34;
-    private static final float STATS_MIN_GAP = 18;
+    private static final float STATS_HEIGHT = 36;
+    private static final float STATS_GAP = 14;
+    private static final float STATS_SIZE = 20;
+    private static final float STATS_LABEL_SIZE = 15;
+    private static final float STATS_LABEL_GAP = 5;
+    /** Room for the busiest app and its load. */
+    private static final float APP_WIDTH = 170;
     private static final float CARDS_BOTTOM = HEIGHT - MARGIN;
     private static final float SIDE_WIDTH = 254;
     private static final float CARD_RADIUS = 24;
     private static final float DIE_RADIUS = 14;
     private static final float BAR_HEIGHT = 6;
     private static final float METRIC_HEIGHT = 72;
+    /** Three numbers move closer together when another card needs room below them. */
+    private static final float METRIC_HEIGHT_TIGHT = 62;
     private static final float DISK_ROW_HEIGHT = 44;
     /** Room for the heading and one app. */
     private static final float MIN_APPS_HEIGHT = 78;
@@ -51,7 +58,6 @@ final class PanelView extends View {
     private static final int MISSES_UNTIL_OFFLINE = 4;
     private static final int ANIMATION_FRAMES = 6;
     private static final int FRAME_MS = 50;
-    private static final double GPU_BUSY_PERCENT = 10;
     private static final double DISK_NEARLY_FULL = 0.9;
     /** Disk speed in MB/s that counts as busy in the dots style. */
     private static final double DISK_BUSY = 10;
@@ -108,6 +114,7 @@ final class PanelView extends View {
     private float width;
     private float cardsTop;
     /** Side cards from top to bottom. A card that is not shown has no height. */
+    private float metricHeight;
     private float metricsBottom;
     private float disksTop;
     private float disksBottom;
@@ -155,8 +162,8 @@ final class PanelView extends View {
         }
         float sideLeft = width - MARGIN - SIDE_WIDTH;
         int metrics = data.showGpu() ? 3 : 2;
-        List<String[]> stats = stats();
-        cardsTop = stats.isEmpty() ? MARGIN : MARGIN + STATS_HEIGHT;
+        List<Stat> stats = stats();
+        cardsTop = stats.isEmpty() ? MARGIN : MARGIN + STATS_HEIGHT + GAP;
         layoutSideCards(metrics);
         prepareGlass(sideLeft, scale);
         drawGlass(canvas, online);
@@ -175,7 +182,9 @@ final class PanelView extends View {
 
     private void layoutSideCards(int metrics) {
         boolean disks = data.showDisksAs("list") || data.showDisksAs("activity");
-        metricsBottom = disks || data.showApps ? cardsTop + metrics * METRIC_HEIGHT + 18 : CARDS_BOTTOM;
+        boolean shared = disks || data.showApps;
+        metricHeight = shared && metrics > 2 ? METRIC_HEIGHT_TIGHT : METRIC_HEIGHT;
+        metricsBottom = shared ? cardsTop + metrics * metricHeight + 18 : CARDS_BOTTOM;
         disksTop = metricsBottom + GAP;
         disksBottom = disksTop;
         appsTop = data.showApps ? disksTop : CARDS_BOTTOM;
@@ -214,6 +223,7 @@ final class PanelView extends View {
         if (key.equals(glassKey)) return;
         glassKey = key;
         List<RectF> cards = new ArrayList<>();
+        if (cardsTop > MARGIN) cards.add(new RectF(MARGIN, MARGIN, width - MARGIN, MARGIN + STATS_HEIGHT));
         cards.add(new RectF(MARGIN, cardsTop, sideLeft - GAP, CARDS_BOTTOM));
         cards.add(new RectF(sideLeft, cardsTop, width - MARGIN, metricsBottom));
         if (disksTop < disksBottom) cards.add(new RectF(sideLeft, disksTop, width - MARGIN, disksBottom));
@@ -262,7 +272,7 @@ final class PanelView extends View {
 
     private void drawMetrics(Canvas canvas, float left, float bottom, int count) {
         float step = (bottom - cardsTop - 18) / count;
-        float top = cardsTop + (step - METRIC_HEIGHT) / 2;
+        float top = cardsTop + (step - metricHeight) / 2 + 3;
         drawMetric(canvas, left, top, "CPU", number(shownCpu, 0), "%", shownCpu / 100);
         if (data.showGpu()) {
             top += step;
@@ -274,10 +284,10 @@ final class PanelView extends View {
 
     private void drawMetric(Canvas canvas, float left, float top, String name, String value, String unit, double fraction) {
         float right = left + SIDE_WIDTH - 2 * PADDING;
-        drawText(canvas, name, left, top + 50, 20, TEXT, medium);
-        float unitWidth = drawTextRight(canvas, unit, right, top + 54, 19, TEXT_DIM, regular);
-        drawTextRight(canvas, value, right - unitWidth - 3, top + 54, 46, TEXT, thin);
-        drawBar(canvas, left, top + 65, right - left, fraction);
+        drawText(canvas, name, left, top + metricHeight - 22, 20, TEXT, medium);
+        float unitWidth = drawTextRight(canvas, unit, right, top + metricHeight - 18, 19, TEXT_DIM, regular);
+        drawTextRight(canvas, value, right - unitWidth - 3, top + metricHeight - 18, 46, TEXT, thin);
+        drawBar(canvas, left, top + metricHeight - 7, right - left, fraction);
     }
 
     /** A groove with a glossy gold bar in it. */
@@ -325,7 +335,7 @@ final class PanelView extends View {
         int writeColor = disk.writeSpeed() < 1 ? TEXT_DIM : GOLD;
         float chartTop;
         float chartRight = right;
-        if (height >= 180) {
+        if (height >= 176) {
             float middle = (left + right) / 2 + 6;
             drawText(canvas, string(R.string.disk_read), left, top + 65, 16, TEXT_DIM, regular);
             drawSpeed(canvas, read, left, top + 95, readColor);
@@ -427,17 +437,17 @@ final class PanelView extends View {
         boolean large = data.gpuSize.equals("large");
         boolean dotted = data.showDisksAs("dots");
         if (dotted) {
-            float height = data.showGpu() ? 18 : 47;
+            float height = data.showGpuHistory() ? 18 : 47;
             drawDiskDots(canvas, left, bottom - height, right, bottom);
             bottom -= height + 30;
         }
         if (data.showHistory) {
-            float chart = dotted ? (data.showGpu() && large ? 34 : 47) : !data.showGpu() ? 71 : large ? 47 : 55;
+            float chart = dotted ? (data.showGpuHistory() && large ? 34 : 47) : !data.showGpuHistory() ? 71 : large ? 47 : 55;
             drawText(canvas, string(R.string.cpu_history), left, bottom - chart - 8, 13, TEXT_DIM, regular);
             drawMeter(canvas, data.cpuHistory, CHART_SECONDS, left, bottom - chart, right, bottom);
             bottom -= chart + 30;
         }
-        if (data.showGpu()) {
+        if (data.showGpuHistory()) {
             float height = !large ? 18 : dotted ? 34 : 47;
             drawText(canvas, string(R.string.gpu_history), left, bottom - height - 8, 13, TEXT_DIM, regular);
             if (large) drawMeter(canvas, data.gpuHistory, CHART_SECONDS, left, bottom - height, right, bottom);
@@ -616,58 +626,92 @@ final class PanelView extends View {
     }
 
     /** Returns false when every value is switched off or unavailable. */
-    /** Pairs of a value and its label. */
-    private List<String[]> stats() {
-        List<String[]> stats = new ArrayList<>();
+    /** One reading in the line above the cards. */
+    private static final class Stat {
+        final String value;
+        final String label;
+        /** The widest usual value. It reserves the room, so the line does not move with every reading. */
+        final String widest;
+        final int color;
+
+        Stat(String value, String label, String widest) {
+            this(value, label, widest, TEXT);
+        }
+
+        Stat(String value, String label, String widest, int color) {
+            this.value = value;
+            this.label = label;
+            this.widest = widest;
+            this.color = color;
+        }
+    }
+
+    private List<Stat> stats() {
+        List<Stat> stats = new ArrayList<>();
         if (data.showTemperature && !Double.isNaN(data.temperature)) {
-            stats.add(new String[] {number(data.temperature, 0) + "°C", string(R.string.temperature)});
+            stats.add(new Stat(number(data.temperature, 0) + "°C", string(R.string.temperature), "88°C"));
         }
-        if (data.showPressure) {
-            int label = pressureLabel(data.memoryPressure);
-            if (label != 0) stats.add(new String[] {string(label), string(R.string.memory_pressure)});
+        if (data.showPower && !Double.isNaN(data.systemWatts)) {
+            stats.add(new Stat(number(data.systemWatts, 0) + " W", string(R.string.power), "888 W"));
+        } else if (data.showPower && data.showGpu() && !Double.isNaN(data.gpuWatts)) {
+            stats.add(new Stat(number(data.gpuWatts, 0) + " W", string(R.string.gpu_power), "888 W"));
         }
-        if (data.showFans && data.fanRpm > 0) {
-            stats.add(new String[] {number(Math.round(data.fanRpm / 10) * 10, 0) + " rpm", string(R.string.fans)});
+        int pressure = data.showPressure ? pressureLabel(data.memoryPressure) : 0;
+        if (pressure != 0) {
+            // A shortage of memory matters more than the fans.
+            stats.add(new Stat(string(pressure), string(R.string.memory_pressure), string(pressure), GOLD));
+        } else if (data.showFans && data.fanRpm > 0) {
+            stats.add(new Stat(number(Math.round(data.fanRpm / 10) * 10, 0) + " rpm", string(R.string.fans), "8,888 rpm"));
         }
-        if (data.showGpu() && data.gpu >= GPU_BUSY_PERCENT && !Double.isNaN(data.gpuWatts)) {
-            stats.add(new String[] {number(data.gpuWatts, 0) + " W", string(R.string.gpu_power)});
+        if (data.showNetwork && !Double.isNaN(data.download)) {
+            stats.add(new Stat("↓ " + megabytes(data.download) + "  ↑ " + megabytes(data.upload), "MB/s", "↓ 88.8  ↑ 88.8"));
+        }
+        if (data.showApps && !data.apps.isEmpty() && !hasRoomForApps()) {
+            Snapshot.App app = data.apps.get(0);
+            stats.add(new Stat(app.name, number(app.cores, 1) + " " + string(R.string.cores), null));
         }
         return stats;
     }
 
-    /** One line above the cards, spread over the whole width and as large as it fits. */
-    private void drawStats(Canvas canvas, List<String[]> stats) {
+    private boolean hasRoomForApps() {
+        return !data.showDisksAs("activity");
+    }
+
+    private static String megabytes(double speed) {
+        return number(speed, speed < 99.95 ? 1 : 0);
+    }
+
+    /** One line above the cards, spread over the whole width. The app comes last and its name gives way. */
+    private void drawStats(Canvas canvas, List<Stat> stats) {
         if (stats.isEmpty()) return;
-        float left = MARGIN + 6;
-        float available = width - 2 * left;
-        float[] widths = new float[stats.size()];
-        float size = 25;
-        float free;
-        do {
-            size--;
-            free = available;
-            for (int i = 0; i < widths.length; i++) {
-                widths[i] = drawStat(null, stats.get(i), 0, size);
-                free -= widths[i];
-            }
-        } while (free < STATS_MIN_GAP * (widths.length - 1) && size > 14);
-        float gap = free / Math.max(1, widths.length - 1);
-        for (int i = 0; i < widths.length; i++) {
-            drawStat(canvas, stats.get(i), left, size);
-            left += widths[i] + gap;
+        float left = MARGIN + PADDING;
+        float right = width - MARGIN - PADDING;
+        float reserved = 0;
+        for (Stat stat : stats) reserved += stat.widest == null ? APP_WIDTH : statWidth(stat, stat.widest);
+        int gaps = Math.max(1, stats.size() - 1);
+        float gap = Math.max(STATS_GAP, (right - left - reserved) / gaps);
+        float x = left;
+        for (int i = 0; i < stats.size(); i++) {
+            Stat stat = stats.get(i);
+            String value = stat.value;
+            if (stat.widest == null) value = ellipsize(value, right - x - statWidth(stat, ""), STATS_SIZE);
+            boolean last = i > 0 && i == stats.size() - 1;
+            float start = last ? right - statWidth(stat, value) : x;
+            float baseline = MARGIN + STATS_HEIGHT / 2 + STATS_SIZE * 0.36f;
+            start += drawText(canvas, value, start, baseline, STATS_SIZE, stat.color, regular) + STATS_LABEL_GAP;
+            drawText(canvas, stat.label, start, baseline, STATS_LABEL_SIZE, TEXT_DIM, regular);
+            if (!last) x += statWidth(stat, stat.widest) + gap;
         }
     }
 
-    /** Returns the width; a null canvas only measures. */
-    private float drawStat(Canvas canvas, String[] stat, float x, float size) {
-        float baseline = (MARGIN + STATS_HEIGHT) / 2 + size * 0.36f;
-        float value = layoutText(canvas, stat[0], x, baseline, size, TEXT, regular) + size * 0.3f;
-        return value + layoutText(canvas, stat[1], x + value, baseline, size * 0.72f, TEXT_DIM, regular);
+    private float statWidth(Stat stat, String value) {
+        return layoutText(null, value, 0, 0, STATS_SIZE, TEXT, regular) + STATS_LABEL_GAP
+                + layoutText(null, stat.label, 0, 0, STATS_LABEL_SIZE, TEXT_DIM, regular);
     }
 
+    /** Normal pressure is not worth the space, so only a shortage of memory has a label. */
     private static int pressureLabel(String pressure) {
         switch (pressure) {
-            case "normal": return R.string.pressure_normal;
             case "elevated": return R.string.pressure_elevated;
             case "critical": return R.string.pressure_critical;
             default: return 0;
@@ -681,7 +725,7 @@ final class PanelView extends View {
     }
 
     private static String number(double value, int decimals) {
-        return Double.isNaN(value) ? "–" : String.format(Locale.US, "%." + decimals + "f", value);
+        return Double.isNaN(value) ? "–" : String.format(Locale.US, "%,." + decimals + "f", value);
     }
 
     private String ellipsize(String value, float maxWidth, float size) {

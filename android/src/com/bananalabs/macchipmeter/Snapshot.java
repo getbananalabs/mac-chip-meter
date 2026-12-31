@@ -52,6 +52,10 @@ final class Snapshot {
     final String memoryPressure;
     final double temperature;
     final double fanRpm;
+    /** Network speeds in MB/s, not a number while unknown. */
+    final double download;
+    final double upload;
+    final double systemWatts;
     final double gpuWatts;
     final double[] cores;
     final List<App> apps = new ArrayList<>();
@@ -65,6 +69,8 @@ final class Snapshot {
     final boolean showApps;
     final boolean showTemperature;
     final boolean showFans;
+    final boolean showPower;
+    final boolean showNetwork;
     final boolean showPressure;
 
     Snapshot(JSONObject json) throws JSONException {
@@ -91,9 +97,13 @@ final class Snapshot {
         gpu = latest.getJSONObject("gpu").optDouble("load");
         memoryUsed = latest.getJSONObject("memory").optDouble("used");
         memoryPressure = latest.getJSONObject("memory").optString("pressure");
+        JSONObject network = latest.optJSONObject("network");
+        download = network == null ? Double.NaN : network.getDouble("down");
+        upload = network == null ? Double.NaN : network.getDouble("up");
         JSONObject sensors = latest.getJSONObject("sensors");
         temperature = sensors.optDouble("temperature");
         fanRpm = sensors.optDouble("fanRpm");
+        systemWatts = sensors.optDouble("systemWatts");
         gpuWatts = sensors.optDouble("gpuWatts");
         JSONArray list = latest.getJSONArray("apps");
         for (int i = 0; i < list.length(); i++) {
@@ -123,11 +133,17 @@ final class Snapshot {
         showApps = display.getBoolean("apps");
         showTemperature = display.getBoolean("temperature");
         showFans = display.getBoolean("fans");
+        showNetwork = display.optBoolean("network", true);
+        showPower = display.optBoolean("power", true);
         showPressure = display.getBoolean("memoryPressure");
     }
 
     boolean showGpu() {
         return !gpuSize.equals("hidden") && gpuCores > 0;
+    }
+
+    boolean showGpuHistory() {
+        return showGpu() && !gpuSize.equals("number");
     }
 
     /** Style is "list", "dots" or "activity". */

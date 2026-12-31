@@ -9,6 +9,7 @@ const path = require('path');
 const readline = require('readline');
 const { readConfig } = require('./config');
 const { DiskReader } = require('./disks');
+const { NetworkReader } = require('./network');
 
 const PORT = Number(process.env.PORT) || 8765;
 const HISTORY_LENGTH = 60;
@@ -115,6 +116,7 @@ function watchSensors() {
   process.once('exit', () => child.kill());
 }
 
+const networkReader = new NetworkReader(run);
 const diskReader = new DiskReader(run);
 function readDisks() {
   const { disks, diskLimit } = readConfig();
@@ -130,8 +132,10 @@ const remember = (series, value) => {
 };
 
 async function sample() {
-  const [gpu, memory, apps, disks] = await Promise.all([readGpu(), readMemory(), readTopApps(), readDisks()]);
-  latest = { cpu: readCpu(), gpu: { load: numberFrom(gpu, /"Device Utilization %"=(\d+)/) }, memory, apps, disks, sensors };
+  const [gpu, memory, apps, disks, network] = await Promise.all([
+    readGpu(), readMemory(), readTopApps(), readDisks(), networkReader.read(),
+  ]);
+  latest = { cpu: readCpu(), gpu: { load: numberFrom(gpu, /"Device Utilization %"=(\d+)/) }, memory, apps, disks, network, sensors };
   remember(history.cpu, latest.cpu.load);
   remember(history.gpu, latest.gpu.load);
 }

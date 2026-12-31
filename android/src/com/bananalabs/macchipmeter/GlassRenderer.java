@@ -115,7 +115,8 @@ final class GlassRenderer {
         for (RectF candidate : cards) {
             if (x < candidate.left - SHADOW || x > candidate.right + SHADOW
                     || y < candidate.top - SHADOW || y > candidate.bottom + SHADOW) continue;
-            measure(x, y, candidate, radius);
+            // A low card becomes a pill.
+            measure(x, y, candidate, Math.min(radius, candidate.height() / 2));
             if (distance > 0) shadow *= 1 - 0.35f * (float) Math.exp(-distance / 4);
             cover = Math.max(0, Math.min(1, 0.5f - distance * scale));
             if (cover > 0) {

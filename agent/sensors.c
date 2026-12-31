@@ -1,4 +1,4 @@
-// Streams die temperature, fan speed and GPU power as one JSON object per second.
+// Streams die temperature, fan speed, power of the Mac and GPU power as one JSON object per second.
 // Runs without root. Uses private macOS interfaces, so every value is optional.
 #include <CoreFoundation/CoreFoundation.h>
 #include <IOKit/IOKitLib.h>
@@ -60,7 +60,7 @@ static double hottestDie(CFArrayRef services) {
     return hottest;
 }
 
-// --- Fans (SMC) -------------------------------------------------------------
+// --- Fans and power (SMC) ---------------------------------------------------
 typedef struct {
     uint32_t key;
     struct { uint8_t major, minor, build, reserved; uint16_t release; } version;
@@ -99,6 +99,20 @@ static double averageFanSpeed(io_connect_t smc) {
         read++;
     }
     return read ? sum / read : NAN;
+}
+
+// Power of the whole Mac. Models report it under different keys and leave the others at zero:
+// the system total, the DC input, or the main rail of the board.
+static double systemWatts(io_connect_t smc) {
+    const char *keys[] = {"PSTR", "PDTR", "PD0R"};
+    for (size_t i = 0; smc && i < sizeof keys / sizeof *keys; i++) {
+        SMCMessage reply = {0};
+        float watts;
+        if (!smcRead(smc, keys[i], &reply)) continue;
+        memcpy(&watts, reply.bytes, sizeof watts);
+        if (watts > 0.5 && watts < 2000) return watts;
+    }
+    return NAN;
 }
 
 // --- GPU power (IOReport) ---------------------------------------------------
@@ -156,6 +170,7 @@ int main(void) {
         printf("{");
         printField("temperature", hottestDie(services), ",");
         printField("fanRpm", averageFanSpeed(smc), ",");
+        printField("systemWatts", systemWatts(smc), ",");
         printField("gpuWatts", watts, "}\n");
         if (fflush(stdout) != 0) return 0;  // The reader is gone.
     }

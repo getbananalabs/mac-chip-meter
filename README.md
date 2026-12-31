@@ -2,7 +2,7 @@
 
 # Mac Chip Meter
 
-Give an old Android phone a second life as a live view into your Mac. Every CPU core gets its own small level meter on a map of the chip, next to memory, GPU load, disks, the busiest apps, temperature and fan speed.
+Give an old Android phone a second life as a live view into your Mac. Every CPU core gets its own small level meter on a map of the chip, next to memory, GPU load, disks, network speed, the busiest apps, temperature, power and fan speed. The light behind the glass grows stronger as your Mac works harder.
 
 - **Runs over the USB cable.** No Wi-Fi, no account, no cloud. The data only travels between your Mac and the phone.
 - **Made for slow phones.** A native app of about 80 kB that draws straight to the screen. It was built on a phone with 512 MB of memory.
@@ -47,14 +47,16 @@ The installer creates `config.json`. Edit it at any time.
 
 | Option | Values | Shows |
 |---|---|---|
-| `gpu` | `hidden`, `strip`, `large` | GPU load over the last minute, and its power while it is busy |
+| `gpu` | `hidden`, `number`, `strip`, `large` | GPU load as a number, or also over the last minute |
 | `cpuHistory` | `true`, `false` | CPU load over the last minute |
-| `apps` | `true`, `false` | Busiest apps and how many cores they use |
+| `apps` | `true`, `false` | Busiest apps and how many cores they use. Next to the disk activity there is room for the busiest one only, in the top line |
 | `disks` | `hidden`, `list`, `dots`, `activity` | Free space on your disks and how busy they are |
 | `diskLimit` | `1`, `2`, `3` | How many disks to show: the startup disk first, then the largest external volumes |
 | `temperature` | `true`, `false` | The hottest spot on the chip |
+| `power` | `true`, `false` | Power of the whole Mac as its own sensor reports it, without the losses of the power supply |
 | `fans` | `true`, `false` | Average fan speed |
-| `memoryPressure` | `true`, `false` | Memory pressure as macOS reports it |
+| `network` | `true`, `false` | Download and upload speed |
+| `memoryPressure` | `true`, `false` | A warning when macOS runs short of memory, in place of the fan speed |
 
 | `"gpu": "hidden"` | `"gpu": "strip"` |
 |---|---|
@@ -62,7 +64,7 @@ The installer creates `config.json`. Edit it at any time.
 
 ### Disks
 
-The `activity` style shows free space and a curve of the last minute: reads rise in blue, writes fall in gold. Every disk has its own scale, so slow drives stay readable. It takes the place of the busiest apps.
+The `activity` style shows free space and a curve of the last minute: reads rise in blue, writes fall in gold. Every disk has its own scale, so slow drives stay readable. It takes the place of the list of apps.
 
 | `"disks": "activity", "diskLimit": 1` | `"disks": "activity", "diskLimit": 2` |
 |---|---|
@@ -92,7 +94,8 @@ The map follows your chip. Ultra chips show both dies; others show one:
 |---|---|
 | `agent/server.js` | Samples the Mac once a second and serves the result on `127.0.0.1:8765`. No dependencies, no root. |
 | `agent/disks.js` | Reads free space every ten seconds and disk speeds every second. APFS volumes are measured separately; other formats show the speed of the whole drive. |
-| `agent/sensors.c` | Reads temperature, fan speed and GPU power. |
+| `agent/network.js` | Reads the byte counters of the network interfaces. |
+| `agent/sensors.c` | Reads temperature, fan speed and power. |
 | `android/` | The phone app. `adb reverse` connects it to the agent through the cable and reconnects after unplugging. |
 
 macOS has no public interface for the sensors, so `sensors.c` relies on private ones. They can change with a system update or be missing on some models. The panel then hides those values and everything else keeps working.
@@ -107,7 +110,7 @@ macOS has no public interface for the sensors, so `sensors.c` relies on private 
 | Memory | 512 MB, of which Android can use 453 MB |
 | Screen | 4 inches, 800 × 480 |
 | Connection | USB 2.0 |
-| Result | Runs smoothly: a typical frame takes about 20 ms to draw, and the animation allows 50 ms |
+| Result | Runs smoothly: a typical frame takes about 25 ms to draw, and the animation allows 50 ms |
 
 If the panel runs on this phone, most phones with Android 8.0 or newer should have power to spare. The layout adapts to wider screens, but we have not tried one yet.
 
