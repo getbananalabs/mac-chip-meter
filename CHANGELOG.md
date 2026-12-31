@@ -7,6 +7,7 @@
 - Power of the whole Mac, network speed and the busiest app in the top line. `power` and `network` in `config.json` turn the first two off
 - `"gpu": "number"` shows the GPU load without its history
 - Memory pressure appears only when memory is running short
+- Larger labels, and the number of cores next to their kind
 
 To update, pull the latest version and run `./install.sh` again. Your `config.json` stays as it is.
 
