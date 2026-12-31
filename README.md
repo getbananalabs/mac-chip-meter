@@ -72,9 +72,31 @@ The map follows your chip. Ultra chips show both dies; others show one:
 
 macOS has no public interface for the sensors, so `sensors.c` relies on private ones. They can change with a system update or be missing on some models. The panel then hides those values and everything else keeps working.
 
-## Compatibility
+## Tested phones
 
-Tested on a Mac with M5 Ultra and a phone with Android 8.1 and an 800 × 480 screen. The single-die layout has only been checked with sample data so far. If you try it on another Mac or phone, please open an issue and tell us how it went.
+| | Alcatel U3 (4034L) |
+|---|---|
+| System | Android 8.1 Go edition, 32-bit |
+| Chip | MediaTek MT6580M, four Cortex-A7 cores at 1.3 GHz |
+| Graphics | Mali-400 MP |
+| Memory | 512 MB, of which Android can use 453 MB |
+| Screen | 4 inches, 800 × 480 |
+| Connection | USB 2.0 |
+| Result | Runs smoothly: a typical frame takes about 20 ms to draw, and the animation allows 50 ms |
+
+If the panel runs on this phone, most phones with Android 8.0 or newer should have power to spare. The layout adapts to wider screens, but we have not tried one yet.
+
+On the Mac side, it was tested with an M5 Ultra. The single-die layout has only been checked with sample data so far.
+
+### Add your phone
+
+We would love to grow this list. If you try another phone or Mac, [open an issue](https://github.com/getbananalabs/mac-chip-meter/issues/new) or send a pull request with:
+
+- the phone model, Android version and screen resolution
+- your Mac's chip
+- what worked, what did not, and a photo if you have one
+
+Reports of problems help just as much as success stories.
 
 ## Speed up the phone
 
