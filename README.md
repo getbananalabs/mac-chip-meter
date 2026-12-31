@@ -5,7 +5,7 @@
 Give an old Android phone a second life as a live view into your Mac. Every CPU core gets its own small level meter on a map of the chip, next to memory, GPU load, disks, network speed, the busiest apps, temperature, power and fan speed. The light behind the glass grows stronger as your Mac works harder.
 
 - **Runs over the USB cable.** No Wi-Fi, no account, no cloud. The data only travels between your Mac and the phone.
-- **Made for slow phones.** A native app of about 80 kB that draws straight to the screen. It was built on a phone with 512 MB of memory.
+- **Made for slow phones.** A native app of less than 100 kB that draws straight to the screen. It was built on a phone with 512 MB of memory.
 - **Real readings only.** macOS reports one load for the whole GPU, so the panel shows it over time instead of inventing numbers for each core.
 - **Yours to arrange.** Turn parts on and off in one file; the phone follows within a second or two.
 
@@ -58,9 +58,13 @@ The installer creates `config.json`. Edit it at any time.
 | `network` | `true`, `false` | Download and upload speed |
 | `memoryPressure` | `true`, `false` | A warning when macOS runs short of memory, in place of the fan speed |
 
-| `"gpu": "hidden"` | `"gpu": "strip"` |
+| `"gpu": "hidden"` | `"gpu": "number"` |
 |---|---|
-| ![GPU hidden](docs/gpu-hidden.png) | ![GPU as a strip](docs/gpu-strip.png) |
+| ![GPU hidden](docs/gpu-hidden.png) | ![GPU as a number](docs/gpu-number.png) |
+
+| `"gpu": "strip"` | `"gpu": "large"` |
+|---|---|
+| ![GPU as a strip](docs/gpu-strip.png) | ![GPU as a chart](docs/gpu-large.png) |
 
 ### Disks
 
@@ -84,7 +88,7 @@ Volumes in the same APFS container share their free space, so do not add their n
 
 ### Chips
 
-The map follows your chip. Ultra chips show both dies; others show one:
+The map follows your chip. Ultra chips show both dies, and the number next to each kind of core counts the whole chip. Other chips show one die:
 
 ![A chip with a single die](docs/single-die.png)
 
