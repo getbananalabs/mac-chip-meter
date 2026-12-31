@@ -11,6 +11,8 @@ Give an old Android phone a second life as a live view into your Mac. Every CPU 
 
 ![The panel updating live](docs/panel.gif)
 
+The pictures on this page show sample data.
+
 ## What you need
 
 - A Mac with Apple silicon
@@ -90,5 +92,3 @@ Look packages up in the [Universal Android Debloater list](https://github.com/Un
 [MIT](LICENSE). The Geist typeface is licensed under the [SIL Open Font License 1.1](android/assets/Geist-OFL.txt).
 
 Mac is a trademark of Apple Inc. This project is not affiliated with Apple.
-
-© 2026 🍌 Banana Labs.
