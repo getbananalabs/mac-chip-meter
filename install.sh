@@ -23,7 +23,7 @@ xcrun --find clang >/dev/null 2>&1 || fail "Compiler not found. Run: xcode-selec
 [ -f config.json ] || cp config.example.json config.json
 
 echo "Building the sensor reader"
-xcrun clang -O2 -o agent/sensors agent/sensors.c -framework IOKit -framework CoreFoundation -lIOReport
+xcrun clang -O2 -o agent/sensors agent/sensors.c -framework IOKit -framework CoreFoundation -framework CoreGraphics -lIOReport
 
 echo "Building the phone app"
 sh android/build.sh

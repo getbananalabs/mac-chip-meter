@@ -1,7 +1,9 @@
-// Streams die temperature, fan speed, power of the Mac and GPU power as one JSON object per second.
+// Streams die temperature, fan speed, power of the Mac, GPU power and display brightness as one JSON object per second.
 // Runs without root. Uses private macOS interfaces, so every value is optional.
 #include <CoreFoundation/CoreFoundation.h>
+#include <CoreGraphics/CoreGraphics.h>
 #include <IOKit/IOKitLib.h>
+#include <dlfcn.h>
 #include <mach/mach_time.h>
 #include <math.h>
 #include <stdio.h>
@@ -135,6 +137,35 @@ static double gpuJoules(CFDictionaryRef delta) {
     return NAN;
 }
 
+// --- Display brightness -----------------------------------------------------
+// From 0 to 1. Prefers a display with a light sensor, because its brightness follows the light in the room.
+// A sleeping display counts as dark.
+static double displayBrightness(void) {
+    static int (*getBrightness)(CGDirectDisplayID, float *);
+    static bool (*hasLightSensor)(CGDirectDisplayID);
+    static bool loaded;
+    if (!loaded) {
+        void *services = dlopen("/System/Library/PrivateFrameworks/DisplayServices.framework/DisplayServices", RTLD_LAZY);
+        if (services) {
+            getBrightness = dlsym(services, "DisplayServicesGetBrightness");
+            hasLightSensor = dlsym(services, "DisplayServicesHasAmbientLightCompensation");
+        }
+        loaded = true;
+    }
+    CGDirectDisplayID displays[16];
+    uint32_t count = 0;
+    if (!getBrightness || CGGetOnlineDisplayList(16, displays, &count) != kCGErrorSuccess) return NAN;
+    double found = NAN;
+    for (uint32_t i = 0; i < count; i++) {
+        float brightness;
+        if (getBrightness(displays[i], &brightness) != 0) continue;
+        double value = CGDisplayIsAsleep(displays[i]) ? 0 : brightness;
+        if (hasLightSensor && hasLightSensor(displays[i])) return value;
+        if (isnan(found)) found = value;
+    }
+    return found;
+}
+
 static void printField(const char *name, double value, const char *end) {
     if (isnan(value)) printf("\"%s\":null%s", name, end);
     else printf("\"%s\":%.2f%s", name, value, end);
@@ -171,7 +202,8 @@ int main(void) {
         printField("temperature", hottestDie(services), ",");
         printField("fanRpm", averageFanSpeed(smc), ",");
         printField("systemWatts", systemWatts(smc), ",");
-        printField("gpuWatts", watts, "}\n");
+        printField("gpuWatts", watts, ",");
+        printField("displayBrightness", displayBrightness(), "}\n");
         if (fflush(stdout) != 0) return 0;  // The reader is gone.
     }
 }

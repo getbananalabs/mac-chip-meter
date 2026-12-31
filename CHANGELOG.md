@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0
+
+- The phone follows the brightness of the Mac's display, so it adapts to the light in the room without a light sensor of its own. It dims to its lowest level when the display goes to sleep. Set `"brightness": "phone"` in `config.json` to keep the setting of the phone
+
+To update, pull the latest version and run `./install.sh` again. Your `config.json` stays as it is.
+
 ## 1.2.0
 
 - New look: glass cards with light behind them that grows stronger with the load

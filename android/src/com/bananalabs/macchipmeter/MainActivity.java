@@ -16,6 +16,10 @@ import org.json.JSONObject;
 public final class MainActivity extends Activity {
     private static final String ENDPOINT = "http://127.0.0.1:8765/data";
     private static final int POLL_INTERVAL_MS = 1000;
+    /** Dark enough for the night, still readable. */
+    private static final float MIN_BRIGHTNESS = 0.04f;
+    /** Largest change per second, so the light never jumps. */
+    private static final float BRIGHTNESS_STEP = 0.05f;
 
     private PanelView panel;
     private Thread poller;
@@ -65,13 +69,30 @@ public final class MainActivity extends Activity {
                 // Unplugged cable or a stopped agent: the panel shows it after a few misses.
             }
             final Snapshot result = snapshot;
-            runOnUiThread(() -> panel.show(result));
+            runOnUiThread(() -> {
+                panel.show(result);
+                if (result != null) followBrightness(result.brightness);
+            });
             try {
                 Thread.sleep(POLL_INTERVAL_MS);
             } catch (InterruptedException e) {
                 return;
             }
         }
+    }
+
+    /** Moves the screen toward the brightness of the Mac's display, or hands it back to the phone. */
+    private void followBrightness(double target) {
+        WindowManager.LayoutParams window = getWindow().getAttributes();
+        float current = window.screenBrightness;
+        float next = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+        if (!Double.isNaN(target)) {
+            next = Math.max(MIN_BRIGHTNESS, Math.min(1, (float) target));
+            if (current >= 0) next = current + Math.max(-BRIGHTNESS_STEP, Math.min(BRIGHTNESS_STEP, next - current));
+        }
+        if (next == current) return;
+        window.screenBrightness = next;
+        getWindow().setAttributes(window);
     }
 
     private static String fetch() throws IOException {

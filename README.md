@@ -7,6 +7,7 @@ Give an old Android phone a second life as a live view into your Mac. Every CPU 
 - **Runs over the USB cable.** No Wi-Fi, no account, no cloud. The data only travels between your Mac and the phone.
 - **Made for slow phones.** A native app of less than 100 kB that draws straight to the screen. It was built on a phone with 512 MB of memory.
 - **Real readings only.** macOS reports one load for the whole GPU, so the panel shows it over time instead of inventing numbers for each core.
+- **Dims with the room.** The phone follows the brightness of your Mac's display, so it adapts to the light even without a light sensor of its own.
 - **Yours to arrange.** Turn parts on and off in one file; the phone follows within a second or two.
 
 ![The panel updating live](docs/panel.gif)
@@ -57,6 +58,7 @@ The installer creates `config.json`. Edit it at any time.
 | `fans` | `true`, `false` | Average fan speed |
 | `network` | `true`, `false` | Download and upload speed |
 | `memoryPressure` | `true`, `false` | A warning when macOS runs short of memory, in place of the fan speed |
+| `brightness` | `display`, `phone` | The screen of the phone follows the display of the Mac, or keeps the setting of the phone |
 
 | `"gpu": "hidden"` | `"gpu": "number"` |
 |---|---|
@@ -86,6 +88,12 @@ Disks are hidden until you turn them on. The pictures of these two styles use a 
 
 Volumes in the same APFS container share their free space, so do not add their numbers up.
 
+### Brightness
+
+Many old phones have no light sensor. A MacBook, an iMac or a Studio Display has one, and macOS adjusts the display to the light in the room. The phone next to it follows: it changes smoothly, and dims to its lowest level when the display goes to sleep.
+
+Turn on **Automatically adjust brightness** in **System Settings > Displays** on the Mac. If macOS cannot read the brightness of your display, as with many external monitors, the phone keeps its own setting.
+
 ### Chips
 
 The map follows your chip. Ultra chips show both dies, and the number next to each kind of core counts the whole chip. Other chips show one die:
@@ -99,7 +107,7 @@ The map follows your chip. Ultra chips show both dies, and the number next to ea
 | `agent/server.js` | Samples the Mac once a second and serves the result on `127.0.0.1:8765`. No dependencies, no root. |
 | `agent/disks.js` | Reads free space every ten seconds and disk speeds every second. APFS volumes are measured separately; other formats show the speed of the whole drive. |
 | `agent/network.js` | Reads the byte counters of the network interfaces. |
-| `agent/sensors.c` | Reads temperature, fan speed and power. |
+| `agent/sensors.c` | Reads temperature, fan speed, power and the brightness of the display. |
 | `android/` | The phone app. `adb reverse` connects it to the agent through the cable and reconnects after unplugging. |
 
 macOS has no public interface for the sensors, so `sensors.c` relies on private ones. They can change with a system update or be missing on some models. The panel then hides those values and everything else keeps working.

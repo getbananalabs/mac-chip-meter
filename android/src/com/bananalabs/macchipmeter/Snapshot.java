@@ -57,6 +57,8 @@ final class Snapshot {
     final double upload;
     final double systemWatts;
     final double gpuWatts;
+    /** From 0 to 1, or not a number when the phone keeps its own brightness. */
+    final double brightness;
     final double[] cores;
     final List<App> apps = new ArrayList<>();
     final List<Disk> disks = new ArrayList<>();
@@ -105,6 +107,8 @@ final class Snapshot {
         fanRpm = sensors.optDouble("fanRpm");
         systemWatts = sensors.optDouble("systemWatts");
         gpuWatts = sensors.optDouble("gpuWatts");
+        boolean followsDisplay = json.getJSONObject("display").optString("brightness", "display").equals("display");
+        brightness = followsDisplay ? sensors.optDouble("displayBrightness") : Double.NaN;
         JSONArray list = latest.getJSONArray("apps");
         for (int i = 0; i < list.length(); i++) {
             App app = new App();

@@ -8,6 +8,7 @@ const CHOICES = {
   gpu: ['hidden', 'number', 'strip', 'large'],
   disks: ['hidden', 'list', 'dots', 'activity'],
   diskLimit: [1, 2, 3],
+  brightness: ['display', 'phone'],
 };
 const DEFAULTS = Object.freeze({
   gpu: 'strip', // hidden | number | strip | large
@@ -20,6 +21,7 @@ const DEFAULTS = Object.freeze({
   power: true,
   network: true,
   memoryPressure: true, // appears only while memory is running short
+  brightness: 'display', // display follows the display of the Mac, phone keeps the setting of the phone
 });
 
 function validate(input) {

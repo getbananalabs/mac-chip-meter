@@ -8,5 +8,6 @@
   "fans": true,
   "power": true,
   "network": true,
-  "memoryPressure": true
+  "memoryPressure": true,
+  "brightness": "display"
 }
