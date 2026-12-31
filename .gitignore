@@ -1,0 +1,5 @@
+/config.json
+/local/
+/agent/sensors
+/android/out/
+.DS_Store

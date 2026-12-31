@@ -1,0 +1,94 @@
+![Mac Panel on an old Android phone](docs/hero.png)
+
+# Mac Panel
+
+Give an old Android phone a second life as a live view into your Mac. Every CPU core gets its own small level meter on a map of the chip, next to memory, GPU load, the busiest apps, temperature and fan speed.
+
+- **Runs over the USB cable.** No Wi-Fi, no account, no cloud. The data only travels between your Mac and the phone.
+- **Made for slow phones.** A native app of about 80 kB that draws straight to the screen. It was built on a phone with 512 MB of memory.
+- **Real readings only.** macOS reports one load for the whole GPU, so the panel shows it over time instead of inventing numbers for each core.
+- **Yours to arrange.** Turn parts on and off in one file; the phone follows within a second or two.
+
+![The panel updating live](docs/panel.gif)
+
+## What you need
+
+- A Mac with Apple silicon
+- A phone with Android 8.0 or newer and a USB data cable
+- Node.js 18 or newer, `adb`, a JDK (11 or newer) and the Android SDK
+
+With [Homebrew](https://brew.sh):
+
+```sh
+xcode-select --install
+brew install node openjdk@17 android-platform-tools android-commandlinetools
+sdkmanager "build-tools;34.0.0" "platforms;android-34"
+```
+
+## Install
+
+1. On the phone, open **Settings > About phone** and tap **Build number** seven times. Then turn on **USB debugging** in **Developer options**.
+2. Connect the phone to the Mac and accept the prompt on its screen.
+3. Run the installer from this folder:
+
+```sh
+./install.sh
+```
+
+It builds everything from source, installs the app and starts the agent each time you log in. Add `--home` to make the panel the phone's home screen, so it appears as soon as the phone starts.
+
+To remove it, run `./uninstall.sh`.
+
+## Choose what you see
+
+The installer creates `config.json`. Edit it at any time.
+
+| Option | Values | Shows |
+|---|---|---|
+| `gpu` | `hidden`, `strip`, `large` | GPU load over the last minute, and its power while it is busy |
+| `cpuHistory` | `true`, `false` | CPU load over the last minute |
+| `apps` | `true`, `false` | Busiest apps and how many cores they use |
+| `temperature` | `true`, `false` | The hottest spot on the chip |
+| `fans` | `true`, `false` | Average fan speed |
+| `memoryPressure` | `true`, `false` | Memory pressure as macOS reports it |
+
+| `"gpu": "hidden"` | `"gpu": "strip"` |
+|---|---|
+| ![GPU hidden](docs/gpu-hidden.png) | ![GPU as a strip](docs/gpu-strip.png) |
+
+The map follows your chip. Ultra chips show both dies; others show one:
+
+![A chip with a single die](docs/single-die.png)
+
+## How it works
+
+| Part | Role |
+|---|---|
+| `agent/server.js` | Samples the Mac once a second and serves the result on `127.0.0.1:8765`. No dependencies, no root. |
+| `agent/sensors.c` | Reads temperature, fan speed and GPU power. |
+| `android/` | The phone app. `adb reverse` connects it to the agent through the cable and reconnects after unplugging. |
+
+macOS has no public interface for the sensors, so `sensors.c` relies on private ones. They can change with a system update or be missing on some models. The panel then hides those values and everything else keeps working.
+
+## Compatibility
+
+Tested on a Mac with M5 Ultra and a phone with Android 8.1 and an 800 × 480 screen. The single-die layout has only been checked with sample data so far. If you try it on another Mac or phone, please open an issue and tell us how it went.
+
+## Speed up the phone
+
+Preinstalled apps can take most of the memory on an old phone. If the phone is only a panel now, turn off what you do not need. For example:
+
+```sh
+adb shell pm disable-user --user 0 com.google.android.youtube
+adb shell pm enable com.google.android.youtube   # turns it back on
+```
+
+Look packages up in the [Universal Android Debloater list](https://github.com/Universal-Debloater-Alliance/universal-android-debloater-next-generation) first, because disabling a system package can stop the phone from starting.
+
+## License
+
+[MIT](LICENSE). The Geist typeface is licensed under the [SIL Open Font License 1.1](android/assets/Geist-OFL.txt).
+
+Mac is a trademark of Apple Inc. This project is not affiliated with Apple.
+
+© 2026 🍌 Banana Labs.

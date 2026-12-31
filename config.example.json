@@ -1,0 +1,8 @@
+{
+  "gpu": "strip",
+  "cpuHistory": true,
+  "apps": true,
+  "temperature": true,
+  "fans": true,
+  "memoryPressure": true
+}

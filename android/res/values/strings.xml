@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Mac Panel</string>
+    <string name="connecting">Connecting</string>
+    <string name="offline">Mac not responding</string>
+    <string name="cpu_history">CPU, last minute</string>
+    <string name="gpu_history">GPU, last minute</string>
+    <string name="busiest">Busiest apps</string>
+    <string name="cores">cores</string>
+    <string name="temperature">chip temperature</string>
+    <string name="fans">fan speed</string>
+    <string name="gpu_power">GPU power</string>
+    <string name="memory_pressure">memory pressure</string>
+    <string name="pressure_normal">Normal</string>
+    <string name="pressure_elevated">Elevated</string>
+    <string name="pressure_critical">Critical</string>
+</resources>
