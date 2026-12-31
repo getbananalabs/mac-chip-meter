@@ -117,8 +117,8 @@ function watchSensors() {
 
 const diskReader = new DiskReader(run);
 function readDisks() {
-  const { disks } = readConfig();
-  return disks === 'hidden' ? [] : diskReader.read(disks !== 'list');
+  const { disks, diskLimit } = readConfig();
+  return disks === 'hidden' ? [] : diskReader.read(diskLimit, disks !== 'list');
 }
 
 let machine;

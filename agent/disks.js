@@ -3,7 +3,6 @@
 const fs = require('fs');
 const path = require('path');
 
-const MAX_DISKS = 3;
 const HISTORY_LENGTH = 60;
 const SPACE_INTERVAL_MS = 10000;
 const MOUNTS = '/Volumes';
@@ -76,14 +75,15 @@ class DiskReader {
     this.history = new Map();
   }
 
-  async read(withActivity) {
+  /** The startup disk always comes first, so a limit of 1 leaves only that. */
+  async read(limit, withActivity) {
     const now = performance.now();
     if (now - this.spaceReadAt >= SPACE_INTERVAL_MS) {
       this.disks = await this.readSpace();
       this.spaceReadAt = now;
     }
     if (withActivity) await this.readActivity();
-    return this.disks.map(({ device, name, free, total }) => {
+    return this.disks.slice(0, limit).map(({ device, name, free, total }) => {
       const { read, write } = this.history.get(device) || { read: [], write: [] };
       return { name, free: Number((free / GB).toFixed(1)), total: Number((total / GB).toFixed(1)), read, write };
     });
@@ -95,8 +95,7 @@ class DiskReader {
     return parseMounts(mounts)
       .filter(({ device }) => space.has(device))
       .map((mount) => ({ ...mount, ...space.get(mount.device) }))
-      .sort((a, b) => b.startup - a.startup || b.total - a.total)
-      .slice(0, MAX_DISKS);
+      .sort((a, b) => b.startup - a.startup || b.total - a.total);
   }
 
   async readActivity() {

@@ -290,29 +290,43 @@ final class PanelView extends View {
         String write = speed(disk.writeSpeed());
         int readColor = disk.readSpeed() < 1 ? TEXT_DIM : READ;
         int writeColor = disk.writeSpeed() < 1 ? TEXT_DIM : GOLD;
-        boolean roomy = height >= 90;
-        float chartTop = top + (roomy ? 64 : 44);
-        float chartRight = roomy ? right : right - 84;
-        float center = (chartTop + bottom) / 2;
-        if (roomy) {
+        float chartTop;
+        float chartRight = right;
+        if (height >= 180) {
+            float middle = (left + right) / 2 + 6;
+            drawText(canvas, string(R.string.disk_read), left, top + 65, 16, TEXT_DIM, regular);
+            drawSpeed(canvas, read, left, top + 95, readColor);
+            drawText(canvas, string(R.string.disk_write), middle, top + 65, 16, TEXT_DIM, regular);
+            drawSpeed(canvas, write, middle, top + 95, writeColor);
+            chartTop = top + 110;
+        } else if (height >= 90) {
             float label = drawText(canvas, string(R.string.disk_read), left, top + 56, 13, TEXT_DIM, regular);
             drawText(canvas, read, left + label + 6, top + 56, 13, readColor, regular);
             float value = drawTextRight(canvas, write, right, top + 56, 13, writeColor, regular);
             drawTextRight(canvas, string(R.string.disk_write), right - value - 6, top + 56, 13, TEXT_DIM, regular);
+            chartTop = top + 64;
         } else {
-            drawText(canvas, string(R.string.disk_read_short), chartRight + 10, center - 3, 13, TEXT_DIM, regular);
-            drawTextRight(canvas, read, right, center - 3, 13, readColor, regular);
-            drawText(canvas, string(R.string.disk_write_short), chartRight + 10, center + 13, 13, TEXT_DIM, regular);
-            drawTextRight(canvas, write, right, center + 13, 13, writeColor, regular);
+            chartTop = top + 44;
+            chartRight = right - 84;
+            float middle = (chartTop + bottom) / 2;
+            drawText(canvas, string(R.string.disk_read_short), chartRight + 10, middle - 3, 13, TEXT_DIM, regular);
+            drawTextRight(canvas, read, right, middle - 3, 13, readColor, regular);
+            drawText(canvas, string(R.string.disk_write_short), chartRight + 10, middle + 13, 13, TEXT_DIM, regular);
+            drawTextRight(canvas, write, right, middle + 13, 13, writeColor, regular);
         }
-        shape.setStyle(Paint.Style.FILL);
-        shape.setColor(LINE);
-        canvas.drawRect(left, center - 0.5f, chartRight, center + 0.5f, shape);
+        float center = (chartTop + bottom) / 2;
         double fastest = CURVE_MIN_PEAK;
         for (double speed : disk.reads) fastest = Math.max(fastest, speed);
         for (double speed : disk.writes) fastest = Math.max(fastest, speed);
         drawCurve(canvas, disk.reads, fastest, left, chartRight, center - 1, chartTop + 1, READ);
         drawCurve(canvas, disk.writes, fastest, left, chartRight, center + 1, bottom - 1, GOLD);
+    }
+
+    /** A large number with a small unit. */
+    private void drawSpeed(Canvas canvas, String speed, float left, float baseline, int color) {
+        int space = speed.indexOf(' ');
+        float number = drawText(canvas, speed.substring(0, space), left, baseline, 30, color, regular);
+        drawText(canvas, speed.substring(space + 1), left + number + 4, baseline, 16, TEXT_DIM, regular);
     }
 
     /** A filled curve of the last minute from the base line to the peak line. The square root keeps slow activity visible. */

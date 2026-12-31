@@ -7,12 +7,14 @@ const FILE = process.env.CONFIG || path.join(__dirname, '..', 'config.json');
 const CHOICES = {
   gpu: ['hidden', 'strip', 'large'],
   disks: ['hidden', 'list', 'dots', 'activity'],
+  diskLimit: [1, 2, 3],
 };
 const DEFAULTS = Object.freeze({
   gpu: 'strip', // hidden | strip | large
   cpuHistory: true,
   apps: true,
   disks: 'hidden', // hidden | list | dots | activity
+  diskLimit: 1, // 1 is the startup disk only, up to 3 adds external volumes
   temperature: true,
   fans: true,
   memoryPressure: true,

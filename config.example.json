@@ -3,6 +3,7 @@
   "cpuHistory": true,
   "apps": true,
   "disks": "hidden",
+  "diskLimit": 1,
   "temperature": true,
   "fans": true,
   "memoryPressure": true

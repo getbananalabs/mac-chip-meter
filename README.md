@@ -51,6 +51,7 @@ The installer creates `config.json`. Edit it at any time.
 | `cpuHistory` | `true`, `false` | CPU load over the last minute |
 | `apps` | `true`, `false` | Busiest apps and how many cores they use |
 | `disks` | `hidden`, `list`, `dots`, `activity` | Free space on your disks and how busy they are |
+| `diskLimit` | `1`, `2`, `3` | How many disks to show: the startup disk first, then the largest external volumes |
 | `temperature` | `true`, `false` | The hottest spot on the chip |
 | `fans` | `true`, `false` | Average fan speed |
 | `memoryPressure` | `true`, `false` | Memory pressure as macOS reports it |
@@ -61,19 +62,21 @@ The installer creates `config.json`. Edit it at any time.
 
 ### Disks
 
-The panel can show the startup disk and up to two external volumes, the largest ones first. Pick the style that suits you:
+The `activity` style shows free space and a curve of the last minute: reads rise in blue, writes fall in gold. Every disk has its own scale, so slow drives stay readable. It takes the place of the busiest apps.
 
-| `"disks": "activity"` |
-|---|
-| ![Disk activity](docs/disks-activity.png) |
-| Free space plus a curve of the last minute: reads rise in blue, writes fall in gold. Every disk has its own scale, so slow drives stay readable. It takes the place of the busiest apps. |
+| `"disks": "activity", "diskLimit": 1` | `"disks": "activity", "diskLimit": 2` |
+|---|---|
+| ![Activity of one disk](docs/disks-activity.png) | ![Activity of two disks](docs/disks-activity-two.png) |
+| One disk gets large numbers, which suits small phones. | More disks fit on bigger screens. |
+
+Two more styles leave room for the apps:
 
 | `"disks": "list"` | `"disks": "dots"` |
 |---|---|
 | ![Disks as a list](docs/disks-list.png) | ![Disks as dots](docs/disks-dots.png) |
-| Free space at a glance, next to the busiest apps if there is room. | Every disk is a field of dots that fills up with its data and brightens while the disk works. |
+| Free space at a glance, above the busiest apps if there is room. | Every disk is a field of dots that fills up with its data and brightens while the disk works. |
 
-Disks are hidden until you turn them on. When a disk is more than 90% full, its free space turns gold. With three disks and the GPU on, `activity` has no room for the curves and shows free space only.
+Disks are hidden until you turn them on. The pictures of these two styles use a `diskLimit` of 2. When a disk is more than 90% full, its free space turns gold. With three disks and the GPU on, `activity` has no room for the curves and shows free space only.
 
 Volumes in the same APFS container share their free space, so do not add their numbers up.
 
