@@ -7,6 +7,11 @@
     <string name="gpu_history">GPU, last minute</string>
     <string name="busiest">Busiest apps</string>
     <string name="cores">cores</string>
+    <string name="disk_free">%s free</string>
+    <string name="disk_read">Read</string>
+    <string name="disk_write">Write</string>
+    <string name="disk_read_short">R</string>
+    <string name="disk_write_short">W</string>
     <string name="temperature">chip temperature</string>
     <string name="fans">fan speed</string>
     <string name="gpu_power">GPU power</string>

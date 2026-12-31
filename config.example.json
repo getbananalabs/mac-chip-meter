@@ -2,6 +2,7 @@
   "gpu": "strip",
   "cpuHistory": true,
   "apps": true,
+  "disks": "hidden",
   "temperature": true,
   "fans": true,
   "memoryPressure": true

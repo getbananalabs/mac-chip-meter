@@ -2,7 +2,7 @@
 
 # Mac Chip Meter
 
-Give an old Android phone a second life as a live view into your Mac. Every CPU core gets its own small level meter on a map of the chip, next to memory, GPU load, the busiest apps, temperature and fan speed.
+Give an old Android phone a second life as a live view into your Mac. Every CPU core gets its own small level meter on a map of the chip, next to memory, GPU load, disks, the busiest apps, temperature and fan speed.
 
 - **Runs over the USB cable.** No Wi-Fi, no account, no cloud. The data only travels between your Mac and the phone.
 - **Made for slow phones.** A native app of about 80 kB that draws straight to the screen. It was built on a phone with 512 MB of memory.
@@ -50,6 +50,7 @@ The installer creates `config.json`. Edit it at any time.
 | `gpu` | `hidden`, `strip`, `large` | GPU load over the last minute, and its power while it is busy |
 | `cpuHistory` | `true`, `false` | CPU load over the last minute |
 | `apps` | `true`, `false` | Busiest apps and how many cores they use |
+| `disks` | `hidden`, `list`, `dots`, `activity` | Free space on your disks and how busy they are |
 | `temperature` | `true`, `false` | The hottest spot on the chip |
 | `fans` | `true`, `false` | Average fan speed |
 | `memoryPressure` | `true`, `false` | Memory pressure as macOS reports it |
@@ -57,6 +58,26 @@ The installer creates `config.json`. Edit it at any time.
 | `"gpu": "hidden"` | `"gpu": "strip"` |
 |---|---|
 | ![GPU hidden](docs/gpu-hidden.png) | ![GPU as a strip](docs/gpu-strip.png) |
+
+### Disks
+
+The panel can show the startup disk and up to two external volumes, the largest ones first. Pick the style that suits you:
+
+| `"disks": "activity"` |
+|---|
+| ![Disk activity](docs/disks-activity.png) |
+| Free space plus a curve of the last minute: reads rise in blue, writes fall in gold. Every disk has its own scale, so slow drives stay readable. It takes the place of the busiest apps. |
+
+| `"disks": "list"` | `"disks": "dots"` |
+|---|---|
+| ![Disks as a list](docs/disks-list.png) | ![Disks as dots](docs/disks-dots.png) |
+| Free space at a glance, next to the busiest apps if there is room. | Every disk is a field of dots that fills up with its data and brightens while the disk works. |
+
+Disks are hidden until you turn them on. When a disk is more than 90% full, its free space turns gold. With three disks and the GPU on, `activity` has no room for the curves and shows free space only.
+
+Volumes in the same APFS container share their free space, so do not add their numbers up.
+
+### Chips
 
 The map follows your chip. Ultra chips show both dies; others show one:
 
@@ -67,6 +88,7 @@ The map follows your chip. Ultra chips show both dies; others show one:
 | Part | Role |
 |---|---|
 | `agent/server.js` | Samples the Mac once a second and serves the result on `127.0.0.1:8765`. No dependencies, no root. |
+| `agent/disks.js` | Reads free space every ten seconds and disk speeds every second. APFS volumes are measured separately; other formats show the speed of the whole drive. |
 | `agent/sensors.c` | Reads temperature, fan speed and GPU power. |
 | `android/` | The phone app. `adb reverse` connects it to the agent through the cable and reconnects after unplugging. |
 

@@ -19,6 +19,28 @@ final class Snapshot {
         double cores;
     }
 
+    /** Sizes are in GB and speeds in MB per second, both decimal like in Finder. */
+    static final class Disk {
+        String name;
+        double free;
+        double total;
+        /** Speeds in the last seconds, oldest first. */
+        double[] reads;
+        double[] writes;
+
+        double usedFraction() {
+            return total > 0 ? 1 - free / total : 0;
+        }
+
+        double readSpeed() {
+            return reads.length == 0 ? 0 : reads[reads.length - 1];
+        }
+
+        double writeSpeed() {
+            return writes.length == 0 ? 0 : writes[writes.length - 1];
+        }
+    }
+
     final String chip;
     final int gpuCores;
     final double memoryTotal;
@@ -34,10 +56,12 @@ final class Snapshot {
     final double gpuWatts;
     final double[] cores;
     final List<App> apps = new ArrayList<>();
+    final List<Disk> disks = new ArrayList<>();
     final double[] cpuHistory;
     final double[] gpuHistory;
 
     final String gpuSize;
+    final String diskStyle;
     final boolean showHistory;
     final boolean showApps;
     final boolean showTemperature;
@@ -80,11 +104,23 @@ final class Snapshot {
             app.cores = list.getJSONObject(i).getDouble("cores");
             apps.add(app);
         }
+        JSONArray drives = latest.optJSONArray("disks");
+        for (int i = 0; drives != null && i < drives.length(); i++) {
+            JSONObject source = drives.getJSONObject(i);
+            Disk disk = new Disk();
+            disk.name = source.getString("name");
+            disk.free = source.getDouble("free");
+            disk.total = source.getDouble("total");
+            disk.reads = numbers(source.getJSONArray("read"));
+            disk.writes = numbers(source.getJSONArray("write"));
+            disks.add(disk);
+        }
         cpuHistory = numbers(json.getJSONObject("history").getJSONArray("cpu"));
         gpuHistory = numbers(json.getJSONObject("history").getJSONArray("gpu"));
 
         JSONObject display = json.getJSONObject("display");
         gpuSize = display.getString("gpu");
+        diskStyle = display.optString("disks", "hidden");
         showHistory = display.getBoolean("cpuHistory");
         showApps = display.getBoolean("apps");
         showTemperature = display.getBoolean("temperature");
@@ -94,6 +130,11 @@ final class Snapshot {
 
     boolean showGpu() {
         return !gpuSize.equals("hidden") && gpuCores > 0;
+    }
+
+    /** Style is "list", "dots" or "activity". */
+    boolean showDisksAs(String style) {
+        return diskStyle.equals(style) && !disks.isEmpty();
     }
 
     private static double[] numbers(JSONArray source) {

@@ -6,6 +6,7 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.RadialGradient;
 import android.graphics.RectF;
 import android.graphics.Shader;
@@ -33,10 +34,14 @@ final class PanelView extends View {
     private static final float SIDE_WIDTH = 254;
     private static final float METRIC_HEIGHT = 72;
     private static final float FOOTER_HEIGHT = 66;
+    private static final float DISK_ROW_HEIGHT = 44;
+    /** Room for the heading and one app. */
+    private static final float MIN_APPS_HEIGHT = 78;
 
     private static final int GOLD = 0xFFFFC86E;
     private static final int LOAD_LOW = 0xFF8A5420;
     private static final int LOAD_HIGH = 0xFFFFF8EA;
+    private static final int READ = 0xFF8CCBFF;
     private static final int CELL_EMPTY = 0xFF2A2628;
     private static final int TEXT = 0xFFFFFFFF;
     private static final int TEXT_DIM = 0xFFC6C2CC;
@@ -47,9 +52,17 @@ final class PanelView extends View {
     private static final int ANIMATION_FRAMES = 6;
     private static final int FRAME_MS = 50;
     private static final double GPU_BUSY_PERCENT = 10;
+    private static final double DISK_NEARLY_FULL = 0.9;
+    /** Disk speed in MB/s that counts as busy in the dots style. */
+    private static final double DISK_BUSY = 10;
+    /** Disk speeds span from idle to several GB/s, so brightness is logarithmic and peaks at 10^3.5 MB/s. */
+    private static final double DISK_SPEED_DECADES = 3.5;
+    /** Speed in MB/s that a curve can always show, so an idle disk does not look busy. */
+    private static final double CURVE_MIN_PEAK = 100;
     private static final int CHART_SECONDS = 60;
     private static final int TRAIL_SECONDS = 30;
     private static final float CORE_DOT_PITCH = 5.5f;
+    private static final float DISK_DOT_PITCH = 7.9f;
 
     private static final class Font {
         final Typeface latin;
@@ -76,6 +89,7 @@ final class PanelView extends View {
     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint shape = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF rect = new RectF();
+    private final Path curve = new Path();
     private final DotBatch dots = new DotBatch();
 
     private Snapshot data;
@@ -85,7 +99,13 @@ final class PanelView extends View {
     private double shownGpu;
     private int framesLeft;
     private int misses;
+    private int readings;
     private float width;
+    /** Side cards from top to bottom. A card that is not shown has no height. */
+    private float metricsBottom;
+    private float disksTop;
+    private float disksBottom;
+    private float appsTop;
     private Bitmap background;
     private String backgroundKey = "";
 
@@ -103,6 +123,7 @@ final class PanelView extends View {
         } else {
             misses = 0;
             data = snapshot;
+            readings++;
             advanceTrails();
             framesLeft = ANIMATION_FRAMES;
         }
@@ -125,16 +146,33 @@ final class PanelView extends View {
         }
         float sideLeft = width - MARGIN - SIDE_WIDTH;
         int metrics = data.showGpu() ? 3 : 2;
-        float metricsBottom = data.showApps ? CARDS_TOP + metrics * METRIC_HEIGHT + 18 : CARDS_BOTTOM;
-        prepareBackground(sideLeft, metricsBottom);
+        layoutSideCards(metrics);
+        prepareBackground(sideLeft);
         canvas.drawBitmap(background, 0, 0, null);
         canvas.scale(scale, scale);
         drawHeader(canvas, online);
         if (!online) canvas.saveLayerAlpha(0, CARDS_TOP, width, CARDS_BOTTOM, OFFLINE_ALPHA);
         drawChipCard(canvas, MARGIN + PADDING, sideLeft - GAP - PADDING);
         drawMetrics(canvas, sideLeft + PADDING, metricsBottom, metrics);
-        if (data.showApps) drawApps(canvas, sideLeft + PADDING, metricsBottom + GAP);
+        if (disksTop < disksBottom) drawDisks(canvas, sideLeft + PADDING, data.showDisksAs("activity"));
+        if (appsTop < CARDS_BOTTOM) drawApps(canvas, sideLeft + PADDING, appsTop);
         if (!online) canvas.restore();
+    }
+
+    private void layoutSideCards(int metrics) {
+        boolean disks = data.showDisksAs("list") || data.showDisksAs("activity");
+        metricsBottom = disks || data.showApps ? CARDS_TOP + metrics * METRIC_HEIGHT + 18 : CARDS_BOTTOM;
+        disksTop = metricsBottom + GAP;
+        disksBottom = disksTop;
+        appsTop = data.showApps ? disksTop : CARDS_BOTTOM;
+        if (!disks) return;
+        disksBottom = CARDS_BOTTOM;
+        appsTop = CARDS_BOTTOM;
+        float listBottom = disksTop + data.disks.size() * DISK_ROW_HEIGHT + 20;
+        if (data.showApps && data.showDisksAs("list") && CARDS_BOTTOM - listBottom - GAP >= MIN_APPS_HEIGHT) {
+            disksBottom = listBottom;
+            appsTop = listBottom + GAP;
+        }
     }
 
     private void advanceTrails() {
@@ -157,8 +195,8 @@ final class PanelView extends View {
     // --- Background -------------------------------------------------------------------------
 
     /** The glass cards are rendered once per layout, so they cost nothing while the panel runs. */
-    private void prepareBackground(float sideLeft, float metricsBottom) {
-        String key = getWidth() + "x" + getHeight() + ":" + metricsBottom;
+    private void prepareBackground(float sideLeft) {
+        String key = getWidth() + "x" + getHeight() + ":" + metricsBottom + ":" + disksBottom + ":" + appsTop;
         if (key.equals(backgroundKey)) return;
         backgroundKey = key;
         background = Bitmap.createBitmap(getWidth(), getHeight(), Bitmap.Config.RGB_565);
@@ -166,7 +204,8 @@ final class PanelView extends View {
         canvas.scale(getHeight() / HEIGHT, getHeight() / HEIGHT);
         drawGlass(canvas, MARGIN, CARDS_TOP, sideLeft - GAP, CARDS_BOTTOM);
         drawGlass(canvas, sideLeft, CARDS_TOP, width - MARGIN, metricsBottom);
-        if (data.showApps) drawGlass(canvas, sideLeft, metricsBottom + GAP, width - MARGIN, CARDS_BOTTOM);
+        if (disksTop < disksBottom) drawGlass(canvas, sideLeft, disksTop, width - MARGIN, disksBottom);
+        if (appsTop < CARDS_BOTTOM) drawGlass(canvas, sideLeft, appsTop, width - MARGIN, CARDS_BOTTOM);
     }
 
     private static void drawGlass(Canvas canvas, float left, float top, float right, float bottom) {
@@ -226,6 +265,100 @@ final class PanelView extends View {
         canvas.drawRoundRect(rect, 2, 2, shape);
     }
 
+    /** One row per disk: name, free space and how full it is, with a meter of its activity where there is room. */
+    private void drawDisks(Canvas canvas, float left, boolean activity) {
+        float right = left + SIDE_WIDTH - 2 * PADDING;
+        float inset = activity ? 7 : 10;
+        float step = (disksBottom - disksTop - 2 * inset) / data.disks.size();
+        float top = disksTop + inset + (activity ? 0 : (step - DISK_ROW_HEIGHT) / 2);
+        for (Snapshot.Disk disk : data.disks) {
+            boolean full = disk.usedFraction() > DISK_NEARLY_FULL;
+            float freeWidth = drawTextRight(canvas, freeSpace(disk), right, top + 23, 16, full ? GOLD : TEXT_DIM, regular);
+            drawText(canvas, ellipsize(disk.name, right - left - freeWidth - 10, 17), left, top + 23, 17, TEXT, regular);
+            drawBar(canvas, left, top + 33, right - left, 1, LINE);
+            drawBar(canvas, left, top + 33, right - left, (float) disk.usedFraction(), full ? LOAD_HIGH : GOLD);
+            if (activity) drawActivity(canvas, disk, left, top, right, top + step - 8);
+            top += step;
+        }
+    }
+
+    /** Reads grow up from the center line, writes grow down. */
+    private void drawActivity(Canvas canvas, Snapshot.Disk disk, float left, float top, float right, float bottom) {
+        float height = bottom - top;
+        if (height < 56) return;
+        String read = speed(disk.readSpeed());
+        String write = speed(disk.writeSpeed());
+        int readColor = disk.readSpeed() < 1 ? TEXT_DIM : READ;
+        int writeColor = disk.writeSpeed() < 1 ? TEXT_DIM : GOLD;
+        boolean roomy = height >= 90;
+        float chartTop = top + (roomy ? 64 : 44);
+        float chartRight = roomy ? right : right - 84;
+        float center = (chartTop + bottom) / 2;
+        if (roomy) {
+            float label = drawText(canvas, string(R.string.disk_read), left, top + 56, 13, TEXT_DIM, regular);
+            drawText(canvas, read, left + label + 6, top + 56, 13, readColor, regular);
+            float value = drawTextRight(canvas, write, right, top + 56, 13, writeColor, regular);
+            drawTextRight(canvas, string(R.string.disk_write), right - value - 6, top + 56, 13, TEXT_DIM, regular);
+        } else {
+            drawText(canvas, string(R.string.disk_read_short), chartRight + 10, center - 3, 13, TEXT_DIM, regular);
+            drawTextRight(canvas, read, right, center - 3, 13, readColor, regular);
+            drawText(canvas, string(R.string.disk_write_short), chartRight + 10, center + 13, 13, TEXT_DIM, regular);
+            drawTextRight(canvas, write, right, center + 13, 13, writeColor, regular);
+        }
+        shape.setStyle(Paint.Style.FILL);
+        shape.setColor(LINE);
+        canvas.drawRect(left, center - 0.5f, chartRight, center + 0.5f, shape);
+        double fastest = CURVE_MIN_PEAK;
+        for (double speed : disk.reads) fastest = Math.max(fastest, speed);
+        for (double speed : disk.writes) fastest = Math.max(fastest, speed);
+        drawCurve(canvas, disk.reads, fastest, left, chartRight, center - 1, chartTop + 1, READ);
+        drawCurve(canvas, disk.writes, fastest, left, chartRight, center + 1, bottom - 1, GOLD);
+    }
+
+    /** A filled curve of the last minute from the base line to the peak line. The square root keeps slow activity visible. */
+    private void drawCurve(Canvas canvas, double[] speeds, double fastest, float left, float right, float base, float peak, int color) {
+        float step = (right - left) / (CHART_SECONDS - 1);
+        float x = right - (speeds.length - 1) * step;
+        float y = base;
+        curve.rewind();
+        for (int i = 0; i < speeds.length; i++) {
+            float nextX = right - (speeds.length - 1 - i) * step;
+            float nextY = base + (peak - base) * (float) Math.sqrt(speeds[i] / fastest);
+            if (i == 0) curve.moveTo(nextX, nextY);
+            else curve.cubicTo((x + nextX) / 2, y, (x + nextX) / 2, nextY, nextX, nextY);
+            x = nextX;
+            y = nextY;
+        }
+        if (curve.isEmpty()) return;
+        shape.setStyle(Paint.Style.STROKE);
+        shape.setStrokeWidth(1.6f);
+        shape.setColor(color);
+        canvas.drawPath(curve, shape);
+        curve.lineTo(right, base);
+        curve.lineTo(right - (speeds.length - 1) * step, base);
+        curve.close();
+        shape.setStyle(Paint.Style.FILL);
+        shape.setShader(new LinearGradient(0, peak, 0, base, color & 0x99FFFFFF, color & 0x26FFFFFF, Shader.TileMode.CLAMP));
+        canvas.drawPath(curve, shape);
+        shape.setShader(null);
+    }
+
+    private String freeSpace(Snapshot.Disk disk) {
+        return getResources().getString(R.string.disk_free, size(disk.free));
+    }
+
+    private static String size(double gigabytes) {
+        return gigabytes >= 999.5 ? number(gigabytes / 1000, 2) + " TB" : number(gigabytes, 0) + " GB";
+    }
+
+    private static String speed(double megabytes) {
+        return megabytes >= 999.5 ? number(megabytes / 1000, 1) + " GB/s" : number(megabytes, 0) + " MB/s";
+    }
+
+    private static double speedLevel(double megabytes) {
+        return megabytes < 1 ? 0 : Math.max(0.02, Math.min(1, Math.log10(megabytes) / DISK_SPEED_DECADES));
+    }
+
     private void drawApps(Canvas canvas, float left, float top) {
         float right = left + SIDE_WIDTH - 2 * PADDING;
         drawText(canvas, string(R.string.busiest), left, top + 30, 16, TEXT_DIM, regular);
@@ -245,15 +378,21 @@ final class PanelView extends View {
         float bottom = CARDS_BOTTOM - PADDING;
         if (drawFooter(canvas, left, right)) bottom -= FOOTER_HEIGHT;
         float top = CARDS_TOP + PADDING;
+        boolean large = data.gpuSize.equals("large");
+        boolean dotted = data.showDisksAs("dots");
+        if (dotted) {
+            float height = data.showGpu() ? 18 : 47;
+            drawDiskDots(canvas, left, bottom - height, right, bottom);
+            bottom -= height + 30;
+        }
         if (data.showHistory) {
-            float chart = !data.showGpu() ? 71 : data.gpuSize.equals("large") ? 47 : 55;
+            float chart = dotted ? (data.showGpu() && large ? 34 : 47) : !data.showGpu() ? 71 : large ? 47 : 55;
             drawText(canvas, string(R.string.cpu_history), left, bottom - chart - 8, 13, TEXT_DIM, regular);
             drawMeter(canvas, data.cpuHistory, CHART_SECONDS, left, bottom - chart, right, bottom);
             bottom -= chart + 30;
         }
         if (data.showGpu()) {
-            boolean large = data.gpuSize.equals("large");
-            float height = large ? 47 : 18;
+            float height = !large ? 18 : dotted ? 34 : 47;
             drawText(canvas, string(R.string.gpu_history), left, bottom - height - 8, 13, TEXT_DIM, regular);
             if (large) drawMeter(canvas, data.gpuHistory, CHART_SECONDS, left, bottom - height, right, bottom);
             else drawStrip(canvas, data.gpuHistory, left, bottom - height, right, bottom);
@@ -265,6 +404,45 @@ final class PanelView extends View {
             float x = left + i * (dieWidth + 8);
             drawDie(canvas, data.dies.get(i), x, top, x + dieWidth, bottom);
         }
+    }
+
+    /** Every disk is a field of dots that fills up with its data and brightens while the disk works. */
+    private void drawDiskDots(Canvas canvas, float left, float top, float right, float bottom) {
+        int count = data.disks.size();
+        float gap = 15;
+        float fieldWidth = (right - left - (count - 1) * gap) / count;
+        float size = count < 3 ? 15 : 13;
+        for (int i = 0; i < count; i++) {
+            Snapshot.Disk disk = data.disks.get(i);
+            float x = left + i * (fieldWidth + gap);
+            boolean reading = disk.readSpeed() > disk.writeSpeed();
+            double current = Math.max(disk.readSpeed(), disk.writeSpeed());
+            boolean busy = current >= DISK_BUSY;
+            boolean full = disk.usedFraction() > DISK_NEARLY_FULL;
+            String value = busy ? speed(current) : count < 3 ? freeSpace(disk) : size(disk.free);
+            float valueWidth = drawTextRight(canvas, value, x + fieldWidth, top - 8, size, busy && reading ? READ : busy || full ? GOLD : TEXT, regular);
+            drawText(canvas, ellipsize(disk.name, fieldWidth - valueWidth - 10, size), x, top - 8, size, TEXT_DIM, regular);
+            drawField(canvas, disk.usedFraction(), full ? 0.6f : 0.34f, busy ? speedLevel(current) : 0, x, top, x + fieldWidth, bottom);
+        }
+    }
+
+    private void drawField(Canvas canvas, double used, float base, double activity, float left, float top, float right, float bottom) {
+        int columns = Math.round((right - left) / DISK_DOT_PITCH);
+        float pitch = (right - left) / (columns - 0.25f);
+        float dot = pitch * 0.75f;
+        int rows = Math.max(2, (int) ((bottom - top + pitch * 0.25f) / pitch));
+        float rowPitch = (bottom - top - dot) / (rows - 1);
+        long lit = Math.round(used * columns * rows);
+        if (used > 0) lit = Math.max(1, lit);
+        float boost = 0.62f * (float) activity;
+        dots.begin();
+        for (int i = 0; i < columns * rows; i++) {
+            // A different set of dots lights up brighter with every reading.
+            double flicker = 0.45 + 0.55 * Math.abs(Math.sin(i * 12.9898 + readings * 1.7));
+            float level = i < lit ? Math.min(1, base + boost * (float) flicker) : 0;
+            dots.add(left + i / rows * pitch + dot / 2, bottom - i % rows * rowPitch - dot / 2, level);
+        }
+        dots.draw(canvas, dot);
     }
 
     private void drawDie(Canvas canvas, List<Snapshot.Cluster> clusters, float left, float top, float right, float bottom) {

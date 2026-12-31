@@ -4,11 +4,15 @@ const fs = require('fs');
 const path = require('path');
 
 const FILE = process.env.CONFIG || path.join(__dirname, '..', 'config.json');
-const GPU_SIZES = ['hidden', 'strip', 'large'];
+const CHOICES = {
+  gpu: ['hidden', 'strip', 'large'],
+  disks: ['hidden', 'list', 'dots', 'activity'],
+};
 const DEFAULTS = Object.freeze({
   gpu: 'strip', // hidden | strip | large
   cpuHistory: true,
   apps: true,
+  disks: 'hidden', // hidden | list | dots | activity
   temperature: true,
   fans: true,
   memoryPressure: true,
@@ -18,8 +22,8 @@ function validate(input) {
   const config = { ...DEFAULTS };
   for (const [key, value] of Object.entries(input)) {
     if (!(key in DEFAULTS)) console.error(`config.json: unknown option "${key}"`);
-    else if (key === 'gpu' ? !GPU_SIZES.includes(value) : typeof value !== 'boolean') {
-      console.error(`config.json: "${key}" must be ${key === 'gpu' ? GPU_SIZES.join(', ') : 'true or false'}`);
+    else if (CHOICES[key] ? !CHOICES[key].includes(value) : typeof value !== 'boolean') {
+      console.error(`config.json: "${key}" must be ${CHOICES[key] ? CHOICES[key].join(', ') : 'true or false'}`);
     } else config[key] = value;
   }
   return config;
