@@ -76,28 +76,12 @@ final class PanelView extends View {
     private static final float CORE_DOT_PITCH = 5.5f;
     private static final float DISK_DOT_PITCH = 7.9f;
 
-    private static final class Font {
-        final Typeface latin;
-        final Typeface latinExt;
+    /** What Geist.ttf covers besides ASCII. */
+    private static final String SYMBOLS = "°–…↑↓";
 
-        Font(Context context, int weight) {
-            latin = load(context, "Geist-latin.ttf", weight);
-            latinExt = load(context, "Geist-latin-ext.ttf", weight);
-        }
-
-        private static Typeface load(Context context, String file, int weight) {
-            return new Typeface.Builder(context.getAssets(), file).setFontVariationSettings("'wght' " + weight).build();
-        }
-
-        /** The font ships as two subsets; accented letters live in the second one. */
-        Typeface forChar(char c) {
-            return c >= 0x100 && c < 0x2000 ? latinExt : latin;
-        }
-    }
-
-    private final Font thin;
-    private final Font regular;
-    private final Font medium;
+    private final Typeface thin;
+    private final Typeface regular;
+    private final Typeface medium;
     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint shape = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF rect = new RectF();
@@ -128,9 +112,9 @@ final class PanelView extends View {
 
     PanelView(Context context) {
         super(context);
-        thin = new Font(context, 300);
-        regular = new Font(context, 400);
-        medium = new Font(context, 500);
+        thin = geist(context, 300);
+        regular = geist(context, 400);
+        medium = geist(context, 500);
         bar.setShader(new LinearGradient(0, 0, 0, BAR_HEIGHT,
                 new int[] {0xFFFFE7B4, GOLD, 0xFFD9953A}, new float[] {0, 0.45f, 1}, Shader.TileMode.CLAMP));
         light.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.ADD));
@@ -741,29 +725,35 @@ final class PanelView extends View {
         return value.substring(0, end) + "…";
     }
 
-    private float drawText(Canvas canvas, String value, float x, float baseline, float size, int color, Font font) {
+    private float drawText(Canvas canvas, String value, float x, float baseline, float size, int color, Typeface font) {
         return layoutText(canvas, value, x, baseline, size, color, font);
     }
 
-    private float drawTextRight(Canvas canvas, String value, float right, float baseline, float size, int color, Font font) {
+    private float drawTextRight(Canvas canvas, String value, float right, float baseline, float size, int color, Typeface font) {
         float textWidth = layoutText(null, value, 0, 0, size, color, font);
         layoutText(canvas, value, right - textWidth, baseline, size, color, font);
         return textWidth;
     }
 
-    /** Draws runs of characters that share a font file and returns the width; a null canvas only measures. */
-    private float layoutText(Canvas canvas, String value, float x, float baseline, float size, int color, Font font) {
+    /** Draws the text and returns its width; a null canvas only measures. */
+    private float layoutText(Canvas canvas, String value, float x, float baseline, float size, int color, Typeface font) {
         text.setTextSize(size);
         text.setColor(color);
-        float cursor = x;
-        for (int start = 0, end; start < value.length(); start = end) {
-            Typeface typeface = font.forChar(value.charAt(start));
-            end = start + 1;
-            while (end < value.length() && font.forChar(value.charAt(end)) == typeface) end++;
-            text.setTypeface(typeface);
-            if (canvas != null) canvas.drawText(value, start, end, cursor, baseline, text);
-            cursor += text.measureText(value, start, end);
+        text.setTypeface(isCovered(value) ? font : Typeface.DEFAULT);
+        if (canvas != null) canvas.drawText(value, x, baseline, text);
+        return text.measureText(value);
+    }
+
+    /** Names in other alphabets use the font of the phone, as a whole rather than letter by letter. */
+    private static boolean isCovered(String value) {
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if (c > '~' && SYMBOLS.indexOf(c) < 0) return false;
         }
-        return cursor - x;
+        return true;
+    }
+
+    private static Typeface geist(Context context, int weight) {
+        return new Typeface.Builder(context.getAssets(), "Geist.ttf").setFontVariationSettings("'wght' " + weight).build();
     }
 }

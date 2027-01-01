@@ -5,7 +5,7 @@
 Give an old Android phone a second life as a live view into your Mac. Every CPU core gets its own small level meter on a map of the chip, next to memory, GPU load, disks, network speed, the busiest apps, temperature, power and fan speed. The light behind the glass grows stronger as your Mac works harder.
 
 - **Runs over the USB cable.** No Wi-Fi, no account, no cloud. The data only travels between your Mac and the phone.
-- **Made for slow phones.** A native app of about 125 kB that draws straight to the screen. It was built on a phone with 512 MB of memory.
+- **Made for slow phones.** A native app of 33 kB, typeface included, that draws straight to the screen. It was built on a phone with 512 MB of memory.
 - **Real readings only.** macOS reports one load for the whole GPU, so the panel shows it over time instead of inventing numbers for each core.
 - **Dims with the room.** The phone follows the brightness of your Mac's display, so it adapts to the light even without a light sensor of its own.
 - **Yours to arrange.** Turn parts on and off in one file; the phone follows within a second or two.
@@ -59,7 +59,6 @@ The installer creates `config.json`. Edit it at any time.
 | `network` | `true`, `false` | Download and upload speed |
 | `memoryPressure` | `true`, `false` | A warning when macOS runs short of memory, in place of the fan speed |
 | `brightness` | `display`, `phone` | The screen of the phone follows the display of the Mac, or keeps the setting of the phone |
-| `sound` | `true`, `false` | Banana Labs Connected, a tone when the cable is connected |
 
 | `"gpu": "hidden"` | `"gpu": "number"` |
 |---|---|
@@ -101,25 +100,32 @@ Some phones ask what to use USB for each time the cable is connected. The panel 
 
 ### Banana Labs Connected
 
-When the cable is connected, the phone plays [Banana Labs Connected](android/res/raw/banana_labs_connected.m4a), a short tone made for this family of apps. Its volume follows the notifications of the phone, and `"sound": false` turns it off.
-
-`install.sh` turns off the charging sound of Android, so the two do not play over each other. To bring it back:
+An optional extra: a short tone of our own that the phone plays when the cable is connected. It is not part of the app, which stays as small as it can be. [Download it](sound/banana-labs-connected.m4a) to listen, or add it to the phone:
 
 ```sh
+./install.sh --sound
+```
+
+This also turns off the charging sound of Android, so the two do not play over each other. The volume follows the notifications of the phone. To go back:
+
+```sh
+adb shell rm /sdcard/Android/data/com.bananalabs.macchipmeter/files/connected.m4a
 adb shell settings put global charging_sounds_enabled 1
 ```
 
-To use a sound of your own instead, copy an AAC file to the phone:
-
-```sh
-adb push sound.m4a /sdcard/Android/data/com.bananalabs.macchipmeter/files/connected.m4a
-```
+Any AAC file under that name works, so you can use a sound of your own.
 
 ### Chips
 
 The map follows your chip. Ultra chips show both dies, and the number next to each kind of core counts the whole chip. Other chips show one die:
 
 ![A chip with a single die](docs/single-die.png)
+
+## How it fits in 33 kB
+
+- No libraries and no Gradle. One view draws everything, and the glass is calculated on the phone instead of being stored as pictures.
+- The typeface is cut down from 54 kB to 10 kB. It keeps the exact shapes, but only for the characters and weights the panel draws; names in other alphabets use the font of the phone. [`android/tools/font.py`](android/tools/font.py) does the cutting.
+- R8 removes unused code and shortens the names, and the package is compressed once more with Zopfli.
 
 ## How it works
 
@@ -172,6 +178,6 @@ Look packages up in the [Universal Android Debloater list](https://github.com/Un
 
 ## License
 
-[MIT](LICENSE). The Geist typeface is licensed under the [SIL Open Font License 1.1](android/assets/Geist-OFL.txt). The sound Banana Labs Connected has [its own license](android/Banana-Labs-Connected-LICENSE.txt): it may be shared as part of Mac Chip Meter, but not used elsewhere.
+[MIT](LICENSE). The Geist typeface is licensed under the [SIL Open Font License 1.1](android/tools/Geist-OFL.txt). The sound Banana Labs Connected has [its own license](sound/LICENSE.txt): it may be shared as part of Mac Chip Meter, but not used elsewhere.
 
 Mac is a trademark of Apple Inc. This project is not affiliated with Apple.

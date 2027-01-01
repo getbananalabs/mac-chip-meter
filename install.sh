@@ -1,6 +1,8 @@
 #!/bin/sh
 # Builds the agent and the phone app, installs both and starts the agent at login.
-# Safe to run again after an update. Pass --home to make the panel the phone's home screen.
+# Safe to run again after an update. Options:
+#   --home   make the panel the home screen of the phone
+#   --sound  play Banana Labs Connected when the cable is connected
 set -eu
 cd "$(dirname "$0")"
 ROOT=$(pwd)
@@ -14,6 +16,9 @@ fail() {
     exit 1
 }
 
+for option in "$@"; do
+    case $option in --home | --sound) ;; *) fail "Unknown option: $option" ;; esac
+done
 [ "$(uname)" = Darwin ] || fail "Mac Chip Meter only runs on macOS."
 NODE=$(command -v node) || fail "Node.js not found. Install it, for example: brew install node"
 ADB=$(command -v adb) || fail "adb not found. Install it, for example: brew install android-platform-tools"
@@ -32,11 +37,16 @@ echo "Installing on the phone"
 "$ADB" install -r android/out/mac-chip-meter.apk
 # Lets the panel hide the question about the USB mode that some phones show after each connection.
 "$ADB" shell appops set "$APP" SYSTEM_ALERT_WINDOW allow || true
-# The panel has its own sound for a connected cable, so the charging sound of Android would play over it.
-"$ADB" shell settings put global charging_sounds_enabled 0 || true
-if [ "${1:-}" = --home ]; then
-    "$ADB" shell cmd package set-home-activity "$APP/.MainActivity"
-fi
+for option in "$@"; do
+    case $option in
+        --home) "$ADB" shell cmd package set-home-activity "$APP/.MainActivity" ;;
+        --sound)
+            "$ADB" push sound/banana-labs-connected.m4a "/sdcard/Android/data/$APP/files/connected.m4a"
+            # Otherwise the charging sound of Android plays over it.
+            "$ADB" shell settings put global charging_sounds_enabled 0
+            ;;
+    esac
+done
 
 echo "Starting the agent"
 mkdir -p "$(dirname "$PLIST")"

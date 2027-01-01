@@ -1,0 +1,3 @@
+-keep class com.bananalabs.macchipmeter.MainActivity { <init>(); }
+-allowaccessmodification
+-repackageclasses

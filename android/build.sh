@@ -35,11 +35,17 @@ fi
 rm -rf out
 mkdir -p out/classes out/gen
 "$TOOLS/aapt2" compile --dir res -o out/res.zip
-"$TOOLS/aapt2" link -o out/unsigned.apk -I "$PLATFORM" --manifest AndroidManifest.xml -A assets --java out/gen out/res.zip
+"$TOOLS/aapt2" link -o out/linked.apk -I "$PLATFORM" --manifest AndroidManifest.xml -A assets --java out/gen out/res.zip
 find src out/gen -name '*.java' > out/sources.txt
-javac -Xlint:-options -source 8 -target 8 -bootclasspath "$PLATFORM" -classpath "$TOOLS/core-lambda-stubs.jar" -d out/classes @out/sources.txt
-find out/classes -name '*.class' -exec "$TOOLS/d8" --release --min-api 26 --lib "$PLATFORM" --output out {} +
-(cd out && zip -q unsigned.apk classes.dex)
-"$TOOLS/zipalign" -f 4 out/unsigned.apk out/aligned.apk
-"$TOOLS/apksigner" sign --ks "$KEYSTORE" --ks-pass "pass:${KEYSTORE_PASSWORD:-android}" --out out/mac-chip-meter.apk out/aligned.apk
+javac -g:none -Xlint:-options -source 8 -target 8 -bootclasspath "$PLATFORM" -classpath "$TOOLS/core-lambda-stubs.jar" -d out/classes @out/sources.txt
+# R8 ships inside d8.jar. It removes unused code and shortens every name.
+find out/classes -name '*.class' -exec java -cp "$TOOLS/lib/d8.jar" com.android.tools.r8.R8 \
+    --release --min-api 26 --lib "$PLATFORM" --pg-conf rules.pro --output out {} +
+# Repacked from scratch so that everything is compressed, the resource table included.
+mkdir out/apk
+(cd out/apk && unzip -q ../linked.apk && cp ../classes.dex . && zip -qr9X ../unsigned.apk .)
+"$TOOLS/zipalign" -f -z 4 out/unsigned.apk out/aligned.apk
+# Android 7 and newer need only the signature of the whole file.
+"$TOOLS/apksigner" sign --ks "$KEYSTORE" --ks-pass "pass:${KEYSTORE_PASSWORD:-android}" \
+    --v1-signing-enabled false --v3-signing-enabled false --v4-signing-enabled false --out out/mac-chip-meter.apk out/aligned.apk
 echo "Built $(pwd)/out/mac-chip-meter.apk"

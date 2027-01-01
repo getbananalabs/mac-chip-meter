@@ -74,7 +74,6 @@ final class Snapshot {
     final boolean showPower;
     final boolean showNetwork;
     final boolean showPressure;
-    final boolean soundOn;
 
     Snapshot(JSONObject json) throws JSONException {
         JSONObject machine = json.getJSONObject("machine");
@@ -141,7 +140,6 @@ final class Snapshot {
         showNetwork = display.optBoolean("network", true);
         showPower = display.optBoolean("power", true);
         showPressure = display.getBoolean("memoryPressure");
-        soundOn = display.optBoolean("sound", true);
     }
 
     boolean showGpu() {

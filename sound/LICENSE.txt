@@ -2,7 +2,7 @@ Banana Labs Connected
 Copyright (c) 2026 Banana Labs. All rights reserved.
 
 This license covers the sound "Banana Labs Connected"
-(android/res/raw/banana_labs_connected.m4a). The MIT license of Mac Chip Meter
+(sound/banana-labs-connected.m4a). The MIT license of Mac Chip Meter
 does not apply to it.
 
 You may use, copy and distribute the sound, free of charge, as part of

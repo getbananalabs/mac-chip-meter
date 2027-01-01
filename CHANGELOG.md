@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.6.0
+
+- The app is 33 kB instead of 124 kB, with the same look and speed
+- Banana Labs Connected is now an optional extra outside the app. `./install.sh --sound` adds it to the phone. The `sound` option of `config.json` is gone
+- Names in alphabets that the built-in typeface does not cover use the font of the phone
+
+To update, pull the latest version and run `./install.sh` again, with `--sound` to keep the tone. You can delete `"sound"` from your `config.json`.
+
 ## 1.5.0
 
 - Banana Labs Connected: the phone plays our own tone when the cable is connected. `"sound": false` in `config.json` turns it off, and a sound of your own still takes its place
