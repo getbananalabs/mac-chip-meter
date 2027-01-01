@@ -22,6 +22,7 @@ const DEFAULTS = Object.freeze({
   network: true,
   memoryPressure: true, // appears only while memory is running short
   brightness: 'display', // display follows the display of the Mac, phone keeps the setting of the phone
+  sound: true, // Banana Labs Connected, played when the cable is connected
 });
 
 function validate(input) {

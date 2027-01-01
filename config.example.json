@@ -9,5 +9,6 @@
   "power": true,
   "network": true,
   "memoryPressure": true,
-  "brightness": "display"
+  "brightness": "display",
+  "sound": true
 }

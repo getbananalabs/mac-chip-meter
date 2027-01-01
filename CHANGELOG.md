@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5.0
+
+- Banana Labs Connected: the phone plays our own tone when the cable is connected. `"sound": false` in `config.json` turns it off, and a sound of your own still takes its place
+- `install.sh` turns off the charging sound of Android, so the two do not play over each other
+- The sound for a connected cable always plays to its end
+
+To update, pull the latest version and run `./install.sh` again. Your `config.json` stays as it is.
+
 ## 1.4.0
 
 - The panel can play a sound of your own when the cable is connected. The README shows how to add it

@@ -46,8 +46,8 @@ public final class MainActivity extends Activity {
     /** How long a still picture of the panel hides that question. */
     private static final int COVER_MS = 3000;
 
-    /** Optional sound in the files folder of the app, played when the cable is connected. */
-    private static final String CONNECT_SOUND = "connected.m4a";
+    /** A file with this name in the files folder of the app replaces Banana Labs Connected. */
+    private static final String OWN_SOUND = "connected.m4a";
 
     private final Handler handler = new Handler();
     private final Runnable returnToFront = this::returnToFront;
@@ -61,7 +61,7 @@ public final class MainActivity extends Activity {
             if (connecting && !usbConnected && resumed && !isInitialStickyBroadcast()) cover();
             if (connected && !usbConnected && isNew) {
                 usbConnectedAt = SystemClock.elapsedRealtime();
-                if (!isInitialStickyBroadcast()) playConnectSound();
+                if (soundOn && !isInitialStickyBroadcast()) playConnectSound();
                 if (!resumed) handler.postDelayed(returnToFront, RETURN_DELAY_MS);
             }
             usbConnected = connected;
@@ -69,9 +69,11 @@ public final class MainActivity extends Activity {
     };
 
     private boolean resumed;
+    private boolean soundOn = true;
     private boolean usbConnected;
     private long usbConnectedAt = -USB_QUESTION_MS;
     private PanelView panel;
+    private MediaPlayer player;
     private View cover;
     private volatile Thread poller;
 
@@ -108,6 +110,7 @@ public final class MainActivity extends Activity {
         handler.removeCallbacks(returnToFront);
         uncover();
         unregisterReceiver(usbReceiver);
+        if (player != null) player.release();
         super.onDestroy();
     }
 
@@ -140,13 +143,13 @@ public final class MainActivity extends Activity {
     }
 
     private void playConnectSound() {
-        File sound = new File(getExternalFilesDir(null), CONNECT_SOUND);
-        if (!sound.exists()) return;
+        File own = new File(getExternalFilesDir(null), OWN_SOUND);
+        Uri sound = own.exists() ? Uri.fromFile(own)
+                : Uri.parse("android.resource://" + getPackageName() + "/" + R.raw.banana_labs_connected);
         AudioAttributes attributes = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build();
-        MediaPlayer player = MediaPlayer.create(this, Uri.fromFile(sound), null, attributes, AudioManager.AUDIO_SESSION_ID_GENERATE);
-        if (player == null) return;
-        player.setOnCompletionListener(MediaPlayer::release);
-        player.start();
+        if (player != null) player.release();
+        player = MediaPlayer.create(this, sound, null, attributes, AudioManager.AUDIO_SESSION_ID_GENERATE);
+        if (player != null) player.start();
     }
 
     private void returnToFront() {
@@ -180,7 +183,9 @@ public final class MainActivity extends Activity {
             final Snapshot result = snapshot;
             runOnUiThread(() -> {
                 panel.show(result);
-                if (result != null) followBrightness(result.brightness);
+                if (result == null) return;
+                followBrightness(result.brightness);
+                soundOn = result.soundOn;
             });
             try {
                 Thread.sleep(POLL_INTERVAL_MS);

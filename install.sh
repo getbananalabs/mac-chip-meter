@@ -32,6 +32,8 @@ echo "Installing on the phone"
 "$ADB" install -r android/out/mac-chip-meter.apk
 # Lets the panel hide the question about the USB mode that some phones show after each connection.
 "$ADB" shell appops set "$APP" SYSTEM_ALERT_WINDOW allow || true
+# The panel has its own sound for a connected cable, so the charging sound of Android would play over it.
+"$ADB" shell settings put global charging_sounds_enabled 0 || true
 if [ "${1:-}" = --home ]; then
     "$ADB" shell cmd package set-home-activity "$APP/.MainActivity"
 fi

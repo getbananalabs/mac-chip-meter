@@ -59,6 +59,7 @@ The installer creates `config.json`. Edit it at any time.
 | `network` | `true`, `false` | Download and upload speed |
 | `memoryPressure` | `true`, `false` | A warning when macOS runs short of memory, in place of the fan speed |
 | `brightness` | `display`, `phone` | The screen of the phone follows the display of the Mac, or keeps the setting of the phone |
+| `sound` | `true`, `false` | Banana Labs Connected, a tone when the cable is connected |
 
 | `"gpu": "hidden"` | `"gpu": "number"` |
 |---|---|
@@ -98,13 +99,20 @@ Turn on **Automatically adjust brightness** in **System Settings > Displays** on
 
 Some phones ask what to use USB for each time the cable is connected. The panel needs none of the choices, so it hides the question and returns to the front by itself. `install.sh` allows the app to draw over other apps for this; without that permission, the question shows for a moment.
 
-### A sound of your own
+### Banana Labs Connected
 
-To hear a sound when the cable is connected, copy an AAC file to the phone. The second command turns off the charging sound of Android.
+When the cable is connected, the phone plays [Banana Labs Connected](android/res/raw/banana_labs_connected.m4a), a short tone made for this family of apps. Its volume follows the notifications of the phone, and `"sound": false` turns it off.
+
+`install.sh` turns off the charging sound of Android, so the two do not play over each other. To bring it back:
+
+```sh
+adb shell settings put global charging_sounds_enabled 1
+```
+
+To use a sound of your own instead, copy an AAC file to the phone:
 
 ```sh
 adb push sound.m4a /sdcard/Android/data/com.bananalabs.macchipmeter/files/connected.m4a
-adb shell settings put global charging_sounds_enabled 0
 ```
 
 ### Chips
@@ -164,6 +172,6 @@ Look packages up in the [Universal Android Debloater list](https://github.com/Un
 
 ## License
 
-[MIT](LICENSE). The Geist typeface is licensed under the [SIL Open Font License 1.1](android/assets/Geist-OFL.txt).
+[MIT](LICENSE). The Geist typeface is licensed under the [SIL Open Font License 1.1](android/assets/Geist-OFL.txt). The sound Banana Labs Connected has [its own license](android/Banana-Labs-Connected-LICENSE.txt): it may be shared as part of Mac Chip Meter, but not used elsewhere.
 
 Mac is a trademark of Apple Inc. This project is not affiliated with Apple.
