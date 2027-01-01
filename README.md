@@ -5,7 +5,7 @@
 Give an old Android phone a second life as a live view into your Mac. Every CPU core gets its own small level meter on a map of the chip, next to memory, GPU load, disks, network speed, the busiest apps, temperature, power and fan speed. The light behind the glass grows stronger as your Mac works harder.
 
 - **Runs over the USB cable.** No Wi-Fi, no account, no cloud. The data only travels between your Mac and the phone.
-- **Made for slow phones.** A native app of less than 100 kB that draws straight to the screen. It was built on a phone with 512 MB of memory.
+- **Made for slow phones.** A native app of about 125 kB that draws straight to the screen. It was built on a phone with 512 MB of memory.
 - **Real readings only.** macOS reports one load for the whole GPU, so the panel shows it over time instead of inventing numbers for each core.
 - **Dims with the room.** The phone follows the brightness of your Mac's display, so it adapts to the light even without a light sensor of its own.
 - **Yours to arrange.** Turn parts on and off in one file; the phone follows within a second or two.
