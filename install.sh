@@ -30,6 +30,8 @@ sh android/build.sh
 
 echo "Installing on the phone"
 "$ADB" install -r android/out/mac-chip-meter.apk
+# Lets the panel hide the question about the USB mode that some phones show after each connection.
+"$ADB" shell appops set "$APP" SYSTEM_ALERT_WINDOW allow || true
 if [ "${1:-}" = --home ]; then
     "$ADB" shell cmd package set-home-activity "$APP/.MainActivity"
 fi

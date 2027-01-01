@@ -6,11 +6,16 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.PixelFormat;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.SystemClock;
+import android.provider.Settings;
 import android.view.View;
 import android.view.WindowManager;
+import android.widget.ImageView;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -33,14 +38,19 @@ public final class MainActivity extends Activity {
     private static final long USB_QUESTION_MS = 10_000;
     private static final long STARTUP_MS = 180_000;
     private static final int RETURN_DELAY_MS = 700;
+    /** How long a still picture of the panel hides that question. */
+    private static final int COVER_MS = 3000;
 
     private final Handler handler = new Handler();
     private final Runnable returnToFront = this::returnToFront;
+    private final Runnable uncover = this::uncover;
     private final BroadcastReceiver usbReceiver = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
             boolean connected = intent.getBooleanExtra("configured", false);
+            boolean connecting = connected || intent.getBooleanExtra("connected", false);
             boolean isNew = !isInitialStickyBroadcast() || SystemClock.elapsedRealtime() < STARTUP_MS;
+            if (connecting && !usbConnected && resumed && !isInitialStickyBroadcast()) cover();
             if (connected && !usbConnected && isNew) {
                 usbConnectedAt = SystemClock.elapsedRealtime();
                 if (!resumed) handler.postDelayed(returnToFront, RETURN_DELAY_MS);
@@ -53,6 +63,7 @@ public final class MainActivity extends Activity {
     private boolean usbConnected;
     private long usbConnectedAt = -USB_QUESTION_MS;
     private PanelView panel;
+    private View cover;
     private Thread poller;
 
     @Override
@@ -84,8 +95,37 @@ public final class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         handler.removeCallbacks(returnToFront);
+        uncover();
         unregisterReceiver(usbReceiver);
         super.onDestroy();
+    }
+
+    /** Needs the permission to draw over other apps; without it the question shows for a moment. */
+    private void cover() {
+        handler.removeCallbacks(uncover);
+        handler.postDelayed(uncover, COVER_MS);
+        if (cover != null || panel.getWidth() == 0 || !Settings.canDrawOverlays(this)) return;
+        Bitmap picture = Bitmap.createBitmap(panel.getWidth(), panel.getHeight(), Bitmap.Config.ARGB_8888);
+        panel.draw(new Canvas(picture));
+        ImageView view = new ImageView(this);
+        view.setImageBitmap(picture);
+        WindowManager.LayoutParams window = new WindowManager.LayoutParams(
+                WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_FULLSCREEN
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                PixelFormat.OPAQUE);
+        window.screenBrightness = getWindow().getAttributes().screenBrightness;
+        view.setSystemUiVisibility(panel.getSystemUiVisibility());
+        getSystemService(WindowManager.class).addView(view, window);
+        cover = view;
+    }
+
+    private void uncover() {
+        handler.removeCallbacks(uncover);
+        if (cover == null) return;
+        getSystemService(WindowManager.class).removeViewImmediate(cover);
+        cover = null;
     }
 
     private void returnToFront() {

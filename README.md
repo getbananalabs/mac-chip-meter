@@ -94,6 +94,10 @@ Many old phones have no light sensor. A MacBook, an iMac or a Studio Display has
 
 Turn on **Automatically adjust brightness** in **System Settings > Displays** on the Mac. If macOS cannot read the brightness of your display, as with many external monitors, the phone keeps its own setting.
 
+### The USB question
+
+Some phones ask what to use USB for each time the cable is connected. The panel needs none of the choices, so it hides the question and returns to the front by itself. `install.sh` allows the app to draw over other apps for this; without that permission, the question shows for a moment.
+
 ### Chips
 
 The map follows your chip. Ultra chips show both dies, and the number next to each kind of core counts the whole chip. Other chips show one die:
