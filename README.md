@@ -177,6 +177,25 @@ adb shell pm enable com.google.android.youtube   # turns it back on
 
 Look packages up in the [Universal Android Debloater list](https://github.com/Universal-Debloater-Alliance/universal-android-debloater-next-generation) first, because disabling a system package can stop the phone from starting.
 
+### Messages about Google Play services
+
+With Google Play services turned off, apps that rely on them keep asking you to turn them back on. On our phone these were the Gboard keyboard, once an hour, and the Phone app. If nobody types on the phone or calls from it, turn both off, along with the banners that drop down over the panel:
+
+```sh
+adb shell pm disable-user --user 0 com.google.android.inputmethod.latin
+adb shell pm disable-user --user 0 com.google.android.dialer
+adb shell settings put global heads_up_notifications_enabled 0
+```
+
+The phone then has no on-screen keyboard and cannot make calls, not even emergency calls. If it is locked with a password, remove the lock first. To go back:
+
+```sh
+adb shell pm enable com.google.android.inputmethod.latin
+adb shell ime set com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME
+adb shell pm enable com.google.android.dialer
+adb shell settings put global heads_up_notifications_enabled 1
+```
+
 ## License
 
 [MIT](LICENSE). The Geist typeface is licensed under the [SIL Open Font License 1.1](android/tools/Geist-OFL.txt). The sound Banana Labs Connected has [its own license](sound/LICENSE.txt): it may be shared as part of Mac Chip Meter, but not used elsewhere.
