@@ -1,8 +1,10 @@
 # Changelog
 
-## Unreleased
+## 1.4.0
 
-- The panel can play a sound of your own when the cable is connected
+- The panel can play a sound of your own when the cable is connected. The README shows how to add it
+
+To update, pull the latest version and run `./install.sh` again. Your `config.json` stays as it is.
 
 ## 1.3.0
 
