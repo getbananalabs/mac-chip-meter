@@ -9,6 +9,10 @@ import android.content.IntentFilter;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.PixelFormat;
+import android.media.AudioAttributes;
+import android.media.AudioManager;
+import android.media.MediaPlayer;
+import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.SystemClock;
@@ -17,6 +21,7 @@ import android.view.View;
 import android.view.WindowManager;
 import android.widget.ImageView;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
@@ -41,6 +46,9 @@ public final class MainActivity extends Activity {
     /** How long a still picture of the panel hides that question. */
     private static final int COVER_MS = 3000;
 
+    /** Optional sound in the files folder of the app, played when the cable is connected. */
+    private static final String CONNECT_SOUND = "connected.m4a";
+
     private final Handler handler = new Handler();
     private final Runnable returnToFront = this::returnToFront;
     private final Runnable uncover = this::uncover;
@@ -53,6 +61,7 @@ public final class MainActivity extends Activity {
             if (connecting && !usbConnected && resumed && !isInitialStickyBroadcast()) cover();
             if (connected && !usbConnected && isNew) {
                 usbConnectedAt = SystemClock.elapsedRealtime();
+                if (!isInitialStickyBroadcast()) playConnectSound();
                 if (!resumed) handler.postDelayed(returnToFront, RETURN_DELAY_MS);
             }
             usbConnected = connected;
@@ -128,6 +137,16 @@ public final class MainActivity extends Activity {
         if (cover == null) return;
         getSystemService(WindowManager.class).removeViewImmediate(cover);
         cover = null;
+    }
+
+    private void playConnectSound() {
+        File sound = new File(getExternalFilesDir(null), CONNECT_SOUND);
+        if (!sound.exists()) return;
+        AudioAttributes attributes = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build();
+        MediaPlayer player = MediaPlayer.create(this, Uri.fromFile(sound), null, attributes, AudioManager.AUDIO_SESSION_ID_GENERATE);
+        if (player == null) return;
+        player.setOnCompletionListener(MediaPlayer::release);
+        player.start();
     }
 
     private void returnToFront() {

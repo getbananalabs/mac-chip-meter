@@ -98,6 +98,15 @@ Turn on **Automatically adjust brightness** in **System Settings > Displays** on
 
 Some phones ask what to use USB for each time the cable is connected. The panel needs none of the choices, so it hides the question and returns to the front by itself. `install.sh` allows the app to draw over other apps for this; without that permission, the question shows for a moment.
 
+### A sound of your own
+
+To hear a sound when the cable is connected, copy an AAC file to the phone. The second command turns off the charging sound of Android.
+
+```sh
+adb push sound.m4a /sdcard/Android/data/com.bananalabs.macchipmeter/files/connected.m4a
+adb shell settings put global charging_sounds_enabled 0
+```
+
 ### Chips
 
 The map follows your chip. Ultra chips show both dies, and the number next to each kind of core counts the whole chip. Other chips show one die:
