@@ -1,7 +1,14 @@
 package com.bananalabs.macchipmeter;
 
 import android.app.Activity;
+import android.app.ActivityManager;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.SystemClock;
 import android.view.View;
 import android.view.WindowManager;
 import java.io.ByteArrayOutputStream;
@@ -21,6 +28,30 @@ public final class MainActivity extends Activity {
     /** Largest change per second, so the light never jumps. */
     private static final float BRIGHTNESS_STEP = 0.05f;
 
+    private static final String USB_STATE = "android.hardware.usb.action.USB_STATE";
+    /** Some phones cover the panel with a question about the USB mode whenever the cable is connected. */
+    private static final long USB_QUESTION_MS = 10_000;
+    private static final long STARTUP_MS = 180_000;
+    private static final int RETURN_DELAY_MS = 700;
+
+    private final Handler handler = new Handler();
+    private final Runnable returnToFront = this::returnToFront;
+    private final BroadcastReceiver usbReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            boolean connected = intent.getBooleanExtra("configured", false);
+            boolean isNew = !isInitialStickyBroadcast() || SystemClock.elapsedRealtime() < STARTUP_MS;
+            if (connected && !usbConnected && isNew) {
+                usbConnectedAt = SystemClock.elapsedRealtime();
+                if (!resumed) handler.postDelayed(returnToFront, RETURN_DELAY_MS);
+            }
+            usbConnected = connected;
+        }
+    };
+
+    private boolean resumed;
+    private boolean usbConnected;
+    private long usbConnectedAt = -USB_QUESTION_MS;
     private PanelView panel;
     private Thread poller;
 
@@ -30,11 +61,13 @@ public final class MainActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         panel = new PanelView(this);
         setContentView(panel);
+        registerReceiver(usbReceiver, new IntentFilter(USB_STATE));
     }
 
     @Override
     protected void onResume() {
         super.onResume();
+        resumed = true;
         poller = new Thread(this::poll, "poller");
         poller.start();
     }
@@ -42,7 +75,21 @@ public final class MainActivity extends Activity {
     @Override
     protected void onPause() {
         poller.interrupt();
+        resumed = false;
+        boolean justConnected = SystemClock.elapsedRealtime() - usbConnectedAt < USB_QUESTION_MS;
+        if (justConnected && !isFinishing()) handler.postDelayed(returnToFront, RETURN_DELAY_MS);
         super.onPause();
+    }
+
+    @Override
+    protected void onDestroy() {
+        handler.removeCallbacks(returnToFront);
+        unregisterReceiver(usbReceiver);
+        super.onDestroy();
+    }
+
+    private void returnToFront() {
+        if (!resumed) getSystemService(ActivityManager.class).moveTaskToFront(getTaskId(), 0);
     }
 
     @Override

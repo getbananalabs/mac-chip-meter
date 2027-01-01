@@ -3,6 +3,7 @@
 ## 1.3.0
 
 - The phone follows the brightness of the Mac's display, so it adapts to the light in the room without a light sensor of its own. It dims to its lowest level when the display goes to sleep. Set `"brightness": "phone"` in `config.json` to keep the setting of the phone
+- The panel returns to the front by itself when the phone covers it with a question about the USB mode after the cable is connected
 
 To update, pull the latest version and run `./install.sh` again. Your `config.json` stays as it is.
 
