@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.1
+
+- The app is 27 kB instead of 33 kB, with the same look and speed
+
 ## 1.6.0
 
 - The app is 33 kB instead of 124 kB, with the same look and speed

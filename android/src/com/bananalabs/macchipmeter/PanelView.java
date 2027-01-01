@@ -57,6 +57,7 @@ final class PanelView extends View {
     private static final int TEXT = 0xFFFFFFFF;
     private static final int TEXT_DIM = 0xFFD3D0D9;
     private static final int OFFLINE_ALPHA = 90;
+    private static final String OFFLINE = "Mac not responding";
 
     private static final int MISSES_UNTIL_OFFLINE = 4;
     private static final int ANIMATION_FRAMES = 6;
@@ -145,7 +146,7 @@ final class PanelView extends View {
         if (width < MIN_WIDTH) return;
         if (data == null) {
             canvas.scale(scale, scale);
-            drawMessage(canvas, string(online ? R.string.connecting : R.string.offline));
+            drawMessage(canvas, online ? "Connecting" : OFFLINE);
             return;
         }
         float sideLeft = width - MARGIN - SIDE_WIDTH;
@@ -164,7 +165,7 @@ final class PanelView extends View {
         if (appsTop < CARDS_BOTTOM) drawApps(canvas, sideLeft + PADDING, appsTop);
         if (!online) {
             canvas.restore();
-            drawMessage(canvas, string(R.string.offline));
+            drawMessage(canvas, OFFLINE);
         }
     }
 
@@ -325,24 +326,24 @@ final class PanelView extends View {
         float chartRight = right;
         if (height >= 176) {
             float middle = (left + right) / 2 + 6;
-            drawText(canvas, string(R.string.disk_read), left, top + 66, 18, TEXT_DIM, regular);
+            drawText(canvas, "Read", left, top + 66, 18, TEXT_DIM, regular);
             drawSpeed(canvas, read, left, top + 95, readColor);
-            drawText(canvas, string(R.string.disk_write), middle, top + 66, 18, TEXT_DIM, regular);
+            drawText(canvas, "Write", middle, top + 66, 18, TEXT_DIM, regular);
             drawSpeed(canvas, write, middle, top + 95, writeColor);
             chartTop = top + 110;
         } else if (height >= 90) {
-            float label = drawText(canvas, string(R.string.disk_read), left, top + 57, 15, TEXT_DIM, regular);
+            float label = drawText(canvas, "Read", left, top + 57, 15, TEXT_DIM, regular);
             drawText(canvas, read, left + label + 6, top + 57, 15, readColor, regular);
             float value = drawTextRight(canvas, write, right, top + 57, 15, writeColor, regular);
-            drawTextRight(canvas, string(R.string.disk_write), right - value - 6, top + 57, 15, TEXT_DIM, regular);
+            drawTextRight(canvas, "Write", right - value - 6, top + 57, 15, TEXT_DIM, regular);
             chartTop = top + 66;
         } else {
             chartTop = top + 44;
             chartRight = right - 84;
             float middle = (chartTop + bottom) / 2;
-            drawText(canvas, string(R.string.disk_read_short), chartRight + 10, middle - 3, 13, TEXT_DIM, regular);
+            drawText(canvas, "R", chartRight + 10, middle - 3, 13, TEXT_DIM, regular);
             drawTextRight(canvas, read, right, middle - 3, 13, readColor, regular);
-            drawText(canvas, string(R.string.disk_write_short), chartRight + 10, middle + 13, 13, TEXT_DIM, regular);
+            drawText(canvas, "W", chartRight + 10, middle + 13, 13, TEXT_DIM, regular);
             drawTextRight(canvas, write, right, middle + 13, 13, writeColor, regular);
         }
         float center = (chartTop + bottom) / 2;
@@ -388,8 +389,8 @@ final class PanelView extends View {
         shape.setShader(null);
     }
 
-    private String freeSpace(Snapshot.Disk disk) {
-        return getResources().getString(R.string.disk_free, size(disk.free));
+    private static String freeSpace(Snapshot.Disk disk) {
+        return size(disk.free) + " free";
     }
 
     private static String size(double gigabytes) {
@@ -406,8 +407,8 @@ final class PanelView extends View {
 
     private void drawApps(Canvas canvas, float left, float top) {
         float right = left + SIDE_WIDTH - 2 * PADDING;
-        drawText(canvas, string(R.string.busiest), left, top + 30, 17, TEXT_DIM, regular);
-        drawTextRight(canvas, string(R.string.cores), right, top + 30, 17, TEXT_DIM, regular);
+        drawText(canvas, "Busiest apps", left, top + 30, 17, TEXT_DIM, regular);
+        drawTextRight(canvas, "cores", right, top + 30, 17, TEXT_DIM, regular);
         float baseline = top + 64;
         for (Snapshot.App app : data.apps) {
             if (baseline > CARDS_BOTTOM - 14) break;
@@ -431,13 +432,13 @@ final class PanelView extends View {
         }
         if (data.showHistory) {
             float chart = dotted ? (data.showGpuHistory() && large ? 34 : 47) : !data.showGpuHistory() ? 71 : large ? 47 : 55;
-            drawText(canvas, string(R.string.cpu_history), left, bottom - chart - 8, LABEL_SIZE, TEXT_DIM, regular);
+            drawText(canvas, "CPU, last minute", left, bottom - chart - 8, LABEL_SIZE, TEXT_DIM, regular);
             drawMeter(canvas, data.cpuHistory, CHART_SECONDS, left, bottom - chart, right, bottom);
             bottom -= chart + LABEL_ROW;
         }
         if (data.showGpuHistory()) {
             float height = !large ? 18 : dotted ? 34 : 47;
-            drawText(canvas, string(R.string.gpu_history), left, bottom - height - 8, LABEL_SIZE, TEXT_DIM, regular);
+            drawText(canvas, "GPU, last minute", left, bottom - height - 8, LABEL_SIZE, TEXT_DIM, regular);
             if (large) drawMeter(canvas, data.gpuHistory, CHART_SECONDS, left, bottom - height, right, bottom);
             else drawStrip(canvas, data.gpuHistory, left, bottom - height, right, bottom);
             bottom -= height + LABEL_ROW;
@@ -505,7 +506,7 @@ final class PanelView extends View {
         for (int i = 0; i < clusters.size(); i++) {
             Snapshot.Cluster cluster = clusters.get(i);
             if (startsLevel(clusters, i)) {
-                drawText(canvas, getResources().getString(R.string.core_group, coresOfLevel(cluster.level), cluster.name), x, y + LABEL_SIZE + 3, LABEL_SIZE, TEXT_DIM, regular);
+                drawText(canvas, coresOfLevel(cluster.level) + " " + cluster.name + " Cores", x, y + LABEL_SIZE + 3, LABEL_SIZE, TEXT_DIM, regular);
                 y += label;
             }
             float step = (innerWidth + 7) / cluster.cores.length;
@@ -622,7 +623,6 @@ final class PanelView extends View {
         return Color.rgb(red, green, blue);
     }
 
-    /** Returns false when every value is switched off or unavailable. */
     /** One reading in the line above the cards. */
     private static final class Stat {
         final String value;
@@ -639,14 +639,14 @@ final class PanelView extends View {
     private List<Stat> stats() {
         List<Stat> stats = new ArrayList<>();
         if (data.showTemperature && !Double.isNaN(data.temperature)) {
-            stats.add(new Stat(number(data.temperature, 0) + "°C", string(R.string.temperature), TEXT));
+            stats.add(new Stat(number(data.temperature, 0) + "°C", "chip", TEXT));
         }
-        int pressure = data.showPressure ? pressureLabel(data.memoryPressure) : 0;
-        if (pressure != 0) {
+        boolean elevated = data.memoryPressure.equals("elevated");
+        if (data.showPressure && (elevated || data.memoryPressure.equals("critical"))) {
             // A shortage of memory matters more than the fans.
-            stats.add(new Stat(string(pressure), string(R.string.memory_pressure), GOLD));
+            stats.add(new Stat(elevated ? "Elevated" : "Critical", "memory", GOLD));
         } else if (data.showFans && data.fanRpm > 0) {
-            stats.add(new Stat(number(Math.round(data.fanRpm / 10) * 10, 0) + " rpm", string(R.string.fans), TEXT));
+            stats.add(new Stat(number(Math.round(data.fanRpm / 10) * 10, 0) + " rpm", "fan", TEXT));
         }
         if (data.showNetwork && !Double.isNaN(data.download)) {
             stats.add(new Stat("↓ " + megabytes(data.download) + "  ↑ " + megabytes(data.upload), "MB/s", TEXT));
@@ -654,12 +654,12 @@ final class PanelView extends View {
         if (data.showApps && !data.apps.isEmpty() && !hasRoomForApps()) {
             Snapshot.App app = data.apps.get(0);
             String name = ellipsize(app.name, APP_NAME_WIDTH, STATS_SIZE);
-            stats.add(new Stat(name, number(app.cores, 1) + " " + string(R.string.cores), TEXT));
+            stats.add(new Stat(name, number(app.cores, 1) + " cores", TEXT));
         }
         if (data.showPower && !Double.isNaN(data.systemWatts)) {
-            stats.add(new Stat(number(data.systemWatts, 0) + " W", string(R.string.power), TEXT));
+            stats.add(new Stat(number(data.systemWatts, 0) + " W", "power", TEXT));
         } else if (data.showPower && data.showGpu() && !Double.isNaN(data.gpuWatts)) {
-            stats.add(new Stat(number(data.gpuWatts, 0) + " W", string(R.string.gpu_power), TEXT));
+            stats.add(new Stat(number(data.gpuWatts, 0) + " W", "GPU power", TEXT));
         }
         return stats;
     }
@@ -699,20 +699,7 @@ final class PanelView extends View {
                 + layoutText(null, stat.label, 0, 0, STATS_LABEL_SIZE, TEXT_DIM, regular);
     }
 
-    /** Normal pressure is not worth the space, so only a shortage of memory has a label. */
-    private static int pressureLabel(String pressure) {
-        switch (pressure) {
-            case "elevated": return R.string.pressure_elevated;
-            case "critical": return R.string.pressure_critical;
-            default: return 0;
-        }
-    }
-
     // --- Text -------------------------------------------------------------------------------
-
-    private String string(int id) {
-        return getResources().getString(id);
-    }
 
     private static String number(double value, int decimals) {
         return Double.isNaN(value) ? "–" : String.format(Locale.US, "%,." + decimals + "f", value);

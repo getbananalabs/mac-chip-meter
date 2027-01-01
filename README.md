@@ -5,7 +5,7 @@
 Give an old Android phone a second life as a live view into your Mac. Every CPU core gets its own small level meter on a map of the chip, next to memory, GPU load, disks, network speed, the busiest apps, temperature, power and fan speed. The light behind the glass grows stronger as your Mac works harder.
 
 - **Runs over the USB cable.** No Wi-Fi, no account, no cloud. The data only travels between your Mac and the phone.
-- **Made for slow phones.** A native app of 33 kB, typeface included, that draws straight to the screen. It was built on a phone with 512 MB of memory.
+- **Made for slow phones.** A native app of 27 kB, typeface included, that draws straight to the screen. It was built on a phone with 512 MB of memory.
 - **Real readings only.** macOS reports one load for the whole GPU, so the panel shows it over time instead of inventing numbers for each core.
 - **Dims with the room.** The phone follows the brightness of your Mac's display, so it adapts to the light even without a light sensor of its own.
 - **Yours to arrange.** Turn parts on and off in one file; the phone follows within a second or two.
@@ -121,11 +121,12 @@ The map follows your chip. Ultra chips show both dies, and the number next to ea
 
 ![A chip with a single die](docs/single-die.png)
 
-## How it fits in 33 kB
+## How it fits in 27 kB
 
 - No libraries and no Gradle. One view draws everything, and the glass is calculated on the phone instead of being stored as pictures.
-- The typeface is cut down from 54 kB to 10 kB. It keeps the exact shapes, but only for the characters and weights the panel draws; names in other alphabets use the font of the phone. [`android/tools/font.py`](android/tools/font.py) does the cutting.
+- The typeface is cut down from 54 kB to 8 kB. It keeps the exact shapes, but only for the characters and weights the panel draws; names in other alphabets use the font of the phone. [`android/tools/font.py`](android/tools/font.py) does the cutting.
 - R8 removes unused code and shortens the names, and the package is compressed once more with Zopfli.
+- The package has no resource table, and [`android/tools/Sign.java`](android/tools/Sign.java) signs it without the 6 kB of padding that the standard tool adds.
 
 ## How it works
 

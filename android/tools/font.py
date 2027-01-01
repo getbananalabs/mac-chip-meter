@@ -2,7 +2,7 @@
 """Cuts the Geist typeface down to what the panel draws: android/assets/Geist.ttf.
 
 Needs fonttools and the variable Geist font: python3 font.py Geist[wght].ttf ../assets/Geist.ttf
-Regular and medium cover ASCII and a few symbols, light only the large numbers.
+Regular covers ASCII and a few symbols. Light and medium exist only for the characters that use them.
 """
 import sys
 
@@ -14,7 +14,8 @@ from fontTools.ttLib.tables.TupleVariation import TupleVariation
 from fontTools.varLib import instancer
 
 CHARACTERS = [*range(0x20, 0x7F), *map(ord, "°–…↑↓")]
-NUMBERS = "0123456789.,–"
+LIGHT = "0123456789.,–"
+MEDIUM = "CPU GPU RAM Connecting Mac not responding"
 UNITS_PER_EM = 500
 LICENSE = "This Font Software is licensed under the SIL Open Font License, Version 1.1."
 
@@ -46,13 +47,14 @@ def variation(base, other, glyph, region):
 
 def main(source, target):
     light, font, medium = cut(source, 300), cut(source, 400, keep_kerning=True), cut(source, 500)
-    numbers = {font.getBestCmap()[ord(c)] for c in NUMBERS}
+    weights = ((LIGHT, light, (-1, -1, 0)), (MEDIUM, medium, (0, 1, 1)))
     shapes = newTable("gvar")
     shapes.version, shapes.reserved, shapes.variations = 1, 0, {}
-    for glyph in font.getGlyphOrder():
-        shapes.variations[glyph] = [variation(font, medium, glyph, (0, 1, 1))]
-        if glyph in numbers:
-            shapes.variations[glyph].append(variation(font, light, glyph, (-1, -1, 0)))
+    for characters, other, region in weights:
+        glyphs = {font.getBestCmap()[ord(c)] for c in characters}
+        # The letter i is made of two other glyphs.
+        for glyph in glyphs.union(*(font["glyf"][g].getComponentNames(font["glyf"]) for g in glyphs)):
+            shapes.variations.setdefault(glyph, []).append(variation(font, other, glyph, region))
     weight = Axis()
     weight.axisTag, weight.axisNameID = "wght", 0
     weight.minValue, weight.defaultValue, weight.maxValue = 300, 400, 500
