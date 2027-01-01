@@ -64,7 +64,7 @@ public final class MainActivity extends Activity {
     private long usbConnectedAt = -USB_QUESTION_MS;
     private PanelView panel;
     private View cover;
-    private Thread poller;
+    private volatile Thread poller;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -85,7 +85,9 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onPause() {
-        poller.interrupt();
+        Thread stopped = poller;
+        poller = null;
+        stopped.interrupt();
         resumed = false;
         boolean justConnected = SystemClock.elapsedRealtime() - usbConnectedAt < USB_QUESTION_MS;
         if (justConnected && !isFinishing()) handler.postDelayed(returnToFront, RETURN_DELAY_MS);
@@ -148,7 +150,8 @@ public final class MainActivity extends Activity {
     }
 
     private void poll() {
-        while (!Thread.currentThread().isInterrupted()) {
+        // An interrupted request may clear the interrupt flag, so the field decides who keeps running.
+        while (poller == Thread.currentThread()) {
             Snapshot snapshot = null;
             try {
                 snapshot = new Snapshot(new JSONObject(fetch()));
